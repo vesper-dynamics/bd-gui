@@ -19,7 +19,9 @@ pub use layout::{
     resize_grips, splitter_h, splitter_v, titlebar_shell,
 };
 pub use overlay::{modal_backdrop, modal_card};
-pub use theme::{DesktopTheme, Palette, TypeScale, canvas_bg, color};
+pub use theme::{
+    DesktopTheme, Palette, TypeScale, active_theme, canvas_bg, color, palette, set_theme,
+};
 
 use gpui::{App, Bounds, WindowBounds, WindowOptions, px, size};
 
