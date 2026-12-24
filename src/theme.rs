@@ -1,6 +1,9 @@
 //! Desktop palettes, semantic colors, and diff/typography tokens for `bd-gui`.
 use bd_theme::Role;
 use gpui::{Hsla, Pixels, px, rgb};
+use std::sync::atomic::{AtomicU8, Ordering};
+
+static ACTIVE_THEME: AtomicU8 = AtomicU8::new(0);
 
 /// Curated desktop color themes sharing `bd-theme::Role` semantics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -162,12 +165,36 @@ impl TypeScale {
     pub const XL: Pixels = px(22.);
 }
 
-/// Resolve shared semantic roles for the default warm plum-charcoal desktop palette.
+/// Active desktop theme currently used by [`color`], [`canvas_bg`], and [`palette`].
+pub fn active_theme() -> DesktopTheme {
+    match ACTIVE_THEME.load(Ordering::Relaxed) {
+        1 => DesktopTheme::Obsidian,
+        2 => DesktopTheme::Dawn,
+        _ => DesktopTheme::Vesper,
+    }
+}
+
+/// Set the active desktop theme for subsequent GPUI renders.
+pub fn set_theme(theme: DesktopTheme) {
+    let code = match theme {
+        DesktopTheme::Vesper => 0,
+        DesktopTheme::Obsidian => 1,
+        DesktopTheme::Dawn => 2,
+    };
+    ACTIVE_THEME.store(code, Ordering::Relaxed);
+}
+
+/// Resolved [`Palette`] for the currently active [`DesktopTheme`].
+pub fn palette() -> Palette {
+    active_theme().palette()
+}
+
+/// Resolve shared semantic roles for the currently active desktop theme.
 pub fn color(role: Role) -> Hsla {
-    DesktopTheme::Vesper.color(role)
+    active_theme().color(role)
 }
 
 /// Deep recessed canvas surface behind framed panels and cards.
 pub fn canvas_bg() -> Hsla {
-    DesktopTheme::Vesper.palette().canvas
+    palette().canvas
 }
