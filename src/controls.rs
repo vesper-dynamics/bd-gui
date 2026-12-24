@@ -1,0 +1,368 @@
+//! Reusable interactive controls, badges, toggles, keycaps, and cards.
+use crate::theme::{TypeScale, canvas_bg, color};
+use bd_theme::Role;
+use gpui::{Context, Div, Render, SharedString, Stateful, div, prelude::*, px};
+
+/// Visual prominence variant for [`button_variant`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ButtonVariant {
+    /// Highlighted primary action (accent focus fill).
+    Primary,
+    /// Subtle raised surface button.
+    Secondary,
+    /// Transparent ghost button that lifts on hover.
+    Ghost,
+    /// Destructive action button tinted with error ink.
+    Danger,
+}
+
+/// Horizontal control group with standard `8px` spacing.
+pub fn row() -> Div {
+    div().flex().items_center().gap_2()
+}
+
+/// Vertical stack with standard `8px` spacing.
+pub fn col() -> Div {
+    div().flex().flex_col().gap_2()
+}
+
+/// Labeled action surface. Hosts attach listeners and keyboard actions.
+pub fn button(id: &'static str, label: &'static str, selected: bool) -> Stateful<Div> {
+    button_variant(
+        id,
+        label,
+        if selected {
+            ButtonVariant::Primary
+        } else {
+            ButtonVariant::Ghost
+        },
+    )
+}
+
+/// Labeled action button with explicit [`ButtonVariant`] styling.
+pub fn button_variant(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    variant: ButtonVariant,
+) -> Stateful<Div> {
+    let text: SharedString = label.into();
+    let aria = text.clone();
+    div()
+        .id(id)
+        .role(gpui::Role::Button)
+        .aria_label(aria)
+        .flex_none()
+        .px_3()
+        .py_1()
+        .rounded_md()
+        .cursor_pointer()
+        .text_size(TypeScale::BASE)
+        .line_height(px(20.))
+        .when(variant == ButtonVariant::Primary, |d| {
+            d.bg(color(Role::Focus))
+                .text_color(color(Role::Accent))
+                .border_1()
+                .border_color(color(Role::Border))
+        })
+        .when(variant == ButtonVariant::Secondary, |d| {
+            d.bg(color(Role::Raised))
+                .text_color(color(Role::Body))
+                .border_1()
+                .border_color(color(Role::Border))
+        })
+        .when(variant == ButtonVariant::Ghost, |d| {
+            d.text_color(color(Role::Muted))
+        })
+        .when(variant == ButtonVariant::Danger, |d| {
+            d.bg(color(Role::Raised))
+                .text_color(color(Role::Error))
+                .border_1()
+                .border_color(color(Role::Error))
+        })
+        .hover(|d| d.bg(color(Role::Hover)).text_color(color(Role::Body)))
+        .child(text)
+}
+
+/// Focus-switcher segment control for switching primary workspace representations.
+pub fn pill(id: &'static str, label: &'static str, selected: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .role(gpui::Role::Button)
+        .aria_label(label)
+        .aria_selected(selected)
+        .flex_none()
+        .px_3()
+        .py(px(3.))
+        .rounded_md()
+        .cursor_pointer()
+        .text_size(px(12.5))
+        .line_height(px(18.))
+        .when(selected, |style| {
+            style
+                .bg(color(Role::Focus))
+                .text_color(color(Role::Body))
+                .shadow_sm()
+        })
+        .when(!selected, |style| {
+            style
+                .text_color(color(Role::Muted))
+                .hover(|h| h.bg(color(Role::Hover)).text_color(color(Role::Body)))
+        })
+        .child(label)
+}
+
+/// Recessed segmented-control track holding mutually exclusive focus pills.
+pub fn segmented_track() -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(2.))
+        .p(px(3.))
+        .rounded_lg()
+        .bg(canvas_bg())
+        .border_1()
+        .border_color(color(Role::Border))
+}
+
+struct Hint(&'static str);
+impl Render for Hint {
+    fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .rounded_md()
+            .border_1()
+            .border_color(color(Role::Border))
+            .bg(color(Role::Raised))
+            .px_2()
+            .py_1()
+            .shadow_md()
+            .text_size(TypeScale::SM)
+            .text_color(color(Role::Body))
+            .child(self.0)
+    }
+}
+
+/// Compact action with an accessible name, hover hint and host-supplied artwork.
+pub fn tool(
+    id: &'static str,
+    hint: &'static str,
+    selected: bool,
+    icon: impl IntoElement,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .role(gpui::Role::Button)
+        .aria_label(hint)
+        .aria_selected(selected)
+        .tooltip(move |_, cx| cx.new(|_| Hint(hint)).into())
+        .flex_none()
+        .flex()
+        .justify_center()
+        .items_center()
+        .rounded_md()
+        .w(px(30.))
+        .h(px(26.))
+        .cursor_pointer()
+        .when(selected, |d| d.bg(color(Role::Focus)))
+        .hover(|d| d.bg(color(Role::Hover)))
+        .child(icon)
+}
+
+/// Quiet hairline-bordered card container for peripheral and detail regions.
+pub fn card() -> Div {
+    div()
+        .rounded_xl()
+        .border_1()
+        .border_color(color(Role::Border))
+        .bg(color(Role::Panel))
+}
+
+/// Subtle section label for settings and peripheral groups.
+pub fn section_label(label: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(TypeScale::SM)
+        .text_color(color(Role::Muted))
+        .child(label.into())
+}
+
+/// Compact rounded metadata badge.
+pub fn badge(label: impl Into<SharedString>, emphasized: bool) -> Div {
+    div()
+        .flex_none()
+        .px_2()
+        .py(px(2.))
+        .rounded_md()
+        .text_size(TypeScale::XS)
+        .line_height(px(15.))
+        .when(emphasized, |d| {
+            d.bg(color(Role::Focus)).text_color(color(Role::Accent))
+        })
+        .when(!emphasized, |d| {
+            d.bg(color(Role::Raised)).text_color(color(Role::Muted))
+        })
+        .child(label.into())
+}
+
+/// Semantic-colored status badge (e.g. `+12` success, `-4` error, `M` alert).
+pub fn status_badge(label: impl Into<SharedString>, role: Role) -> Div {
+    div()
+        .flex_none()
+        .px_2()
+        .py(px(2.))
+        .rounded_md()
+        .bg(color(Role::Raised))
+        .text_size(TypeScale::XS)
+        .line_height(px(15.))
+        .text_color(color(role))
+        .child(label.into())
+}
+
+/// Compact keyboard shortcut keycap (e.g. `Ctrl+L`, `Esc`).
+pub fn kbd(shortcut: impl Into<SharedString>) -> Div {
+    div()
+        .flex_none()
+        .px(px(5.))
+        .py(px(1.))
+        .rounded_sm()
+        .border_1()
+        .border_color(color(Role::Border))
+        .bg(canvas_bg())
+        .font_family("Noto Sans Mono")
+        .text_size(TypeScale::XS)
+        .text_color(color(Role::Muted))
+        .child(shortcut.into())
+}
+
+/// Clickable list item surface with consistent selection and hover states.
+pub fn list_row(id: impl Into<gpui::ElementId>, selected: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .role(gpui::Role::Button)
+        .aria_selected(selected)
+        .cursor_pointer()
+        .rounded_md()
+        .px_2()
+        .py(px(4.))
+        .when(selected, |d| {
+            d.bg(color(Role::Focus))
+                .border_1()
+                .border_color(color(Role::Border))
+        })
+        .when(!selected, |d| d.hover(|h| h.bg(color(Role::Hover))))
+}
+
+/// Interactive boolean switch row with pill indicator.
+pub fn toggle_row(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    enabled: bool,
+) -> Stateful<Div> {
+    let text: SharedString = label.into();
+    div()
+        .id(id)
+        .role(gpui::Role::Button)
+        .aria_label(text.clone())
+        .aria_selected(enabled)
+        .cursor_pointer()
+        .rounded_lg()
+        .px_2()
+        .py(px(5.))
+        .hover(|d| d.bg(color(Role::Hover)))
+        .flex()
+        .items_center()
+        .justify_between()
+        .child(
+            div()
+                .text_size(TypeScale::BASE)
+                .text_color(color(Role::Body))
+                .child(text),
+        )
+        .child(
+            div()
+                .flex_none()
+                .w(px(32.))
+                .h(px(18.))
+                .rounded_full()
+                .p(px(2.))
+                .flex()
+                .items_center()
+                .when(enabled, |d| d.bg(color(Role::Focus)).justify_end())
+                .when(!enabled, |d| d.bg(color(Role::Raised)).justify_start())
+                .border_1()
+                .border_color(color(if enabled { Role::Accent } else { Role::Border }))
+                .child(div().size(px(12.)).rounded_full().bg(color(if enabled {
+                    Role::Accent
+                } else {
+                    Role::Muted
+                }))),
+        )
+}
+
+/// Clickable selector button displaying a label and current value with chevron.
+pub fn select_button(
+    id: &'static str,
+    label: &'static str,
+    value: impl Into<SharedString>,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .role(gpui::Role::Button)
+        .aria_label(format!("Change {label}"))
+        .cursor_pointer()
+        .rounded_lg()
+        .border_1()
+        .border_color(color(Role::Border))
+        .bg(color(Role::Raised))
+        .px_3()
+        .py_2()
+        .hover(|d| d.bg(color(Role::Hover)))
+        .flex()
+        .items_center()
+        .justify_between()
+        .child(
+            div()
+                .text_size(TypeScale::BASE)
+                .text_color(color(Role::Body))
+                .truncate()
+                .child(value.into()),
+        )
+        .child(
+            div()
+                .text_size(TypeScale::XS)
+                .text_color(color(Role::Muted))
+                .child("▾"),
+        )
+}
+
+/// Inline status banner for notices, warnings, or errors.
+pub fn banner(message: impl Into<SharedString>, role: Role) -> Div {
+    div()
+        .rounded_lg()
+        .border_1()
+        .border_color(color(Role::Border))
+        .bg(color(Role::Raised))
+        .px_3()
+        .py_2()
+        .text_size(TypeScale::SM)
+        .text_color(color(role))
+        .child(message.into())
+}
+
+/// Horizontal progress bar clamped to `0.0..=1.0`.
+pub fn progress_bar(fraction: f32, role: Role) -> Div {
+    let pct = fraction.clamp(0.0, 1.0);
+    div()
+        .w_full()
+        .h(px(6.))
+        .rounded_full()
+        .bg(canvas_bg())
+        .border_1()
+        .border_color(color(Role::Border))
+        .overflow_hidden()
+        .child(
+            div()
+                .h_full()
+                .w(gpui::relative(pct))
+                .rounded_full()
+                .bg(color(role)),
+        )
+}
