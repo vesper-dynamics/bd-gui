@@ -1,5 +1,8 @@
-# After the development preview
+# After the foundation checkpoint
 
-Verify native input methods, focus traversal, high contrast, screen reader output and fractional scaling. Extract new components when another view needs the same behavior. A standalone gallery is a future consumer.
+- Exercise ordinary native input, clipboard, focus traversal, mixed-direction text, screen reader output and fractional scaling on real desktops. Validate layer-shell and native popup behavior.
+- Test the desktop surface preview with a compatible Wayland compositor before building a standalone shell. Keep compositor and session services separate.
+- Add host-driven menus, focus-managed modal routing and further reusable controls as real consumers need them. Keep the existing editor in bd-editor.
+- Maintain the [foundation contract](docs/foundation.md) and consumer checks; add API changes instead of breaking existing applications casually.
 
-See [current evidence](HANDOFF.md) before planning further changes.
+See [current evidence](HANDOFF.md).

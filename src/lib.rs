@@ -1,17 +1,22 @@
 //! Shared GPUI desktop component, layout, icon, and theming system for Baby Dragon.
 #![deny(missing_docs)]
 
+pub mod actions;
 pub mod controls;
 pub mod icons;
 pub mod layout;
 pub mod overlay;
+pub mod surface;
+pub mod text_field;
+pub mod text_model;
 pub mod theme;
 
+pub use actions::{ActionAvailability, action_button, keyboard_group};
 pub use bd_theme::Role;
 pub use controls::{
-    ButtonVariant, badge, banner, button, button_variant, card, col, kbd, list_row, pill,
-    progress_bar, row, section_label, segmented_track, select_button, status_badge, toggle_row,
-    tool,
+    ButtonVariant, badge, banner, button, button_variant, card, col, kbd, labelled_progress,
+    list_row, pill, progress_bar, progress_fraction, row, section_label, segmented_track,
+    select_button, status_badge, toggle_row, tool,
 };
 pub use icons::{Icon, icon_button, icon_view};
 pub use layout::{
@@ -19,6 +24,12 @@ pub use layout::{
     resize_grips, splitter_h, splitter_v, titlebar_shell,
 };
 pub use overlay::{modal_backdrop, modal_card};
+pub use surface::{
+    AppWindowSpec, Corner, DesktopRole, DesktopSurface, Edge, FrameStyle, LogicalSize,
+    PopupDirection, PopupInput, SurfaceError, popup_options,
+};
+pub use text_field::TextField;
+pub use text_model::{TextBuffer, TextError};
 pub use theme::{
     DesktopTheme, Palette, TypeScale, active_theme, canvas_bg, color, palette, set_theme,
 };
@@ -68,6 +79,16 @@ mod tests {
             assert!(r == 0. || r >= 280.);
         }
         assert_eq!(panel_widths(800., 320., None, Some(450.)), (0., 450.));
+        assert_eq!(
+            panel_widths(f32::NAN, 320., Some(260.), Some(450.)),
+            (0., 0.)
+        );
+        assert_eq!(
+            panel_widths(800., 320., Some(f32::NAN), Some(450.)),
+            (0., 450.)
+        );
+        assert_eq!(progress_fraction(f32::NAN), 0.);
+        assert_eq!(progress_fraction(2.), 1.);
     }
 
     #[test]

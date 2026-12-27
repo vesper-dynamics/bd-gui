@@ -1,0 +1,27 @@
+# Reusable GUI foundation
+
+This is the development API checkpoint for Baby Dragon applications and a future desktop shell. Prefer additive changes to the named contracts below; a breaking change needs a documented migration and tests at all consumers. GPUI is pinned to 0.3.0; this is not a 1.0 or binary ABI guarantee.
+
+| Contract | Owner | Use |
+| --- | --- | --- |
+| Semantic roles, palette and type tokens | `theme.rs` | Stable lowercase theme IDs, consistent colors and contrast-tested common text pairs. The host owns persistence and redraw. |
+| Window identity and dimensions | `surface.rs` | Validated logical dimensions, app ID, minimum and frame policy; check negotiated decorations. |
+| Desktop layers | `surface/desktop.rs` | Explicit background, edge panel, passive notification and on-demand launcher requests; only an explicitly reserving panel reserves space. Never exclusive keyboard focus. |
+| Parent-relative popup | `surface/popup.rs` | Native positioning and explicit input grab; open from triggering pointer-down for a menu grab. Handle native failure or render an in-window fallback. |
+| Action and keyboard traversal | `actions.rs` | `action_button`, `ActionAvailability`, `keyboard_group`: explicit callback, native keyboard click, focus styling and inactive controls without activation or tab stop. |
+| Native single-line field | `text_model.rs`, `text_field/` | Bounded Unicode model, native UTF-16 composition, selection/caret and clipboard; host observes committed values only and explicitly submits or persists. |
+| Shared visuals | `controls.rs`, `icons.rs`, `layout.rs`, `overlay.rs` | Reusable visual primitives; the legacy surfaces intentionally leave actions and keyboard routing to the host. |
+
+## Test entry points
+
+- `./scripts/check`: strict formatting/lint/test/doc gates and the headless GPUI foundation check.
+- `cargo run --locked --example gallery`: ordinary window with shared fields and actions.
+- `cargo run --locked --example desktop_surface`: ordinary synthetic desktop preview. Explicit `--layer-panel` requests a non-reserving Wayland panel; never installs a session or changes the user's desktop settings.
+
+The headless example paints two independent text fields, exercises native UTF-16 preedit and commit, sends synthetic keystrokes, tabs through both fields and invokes a ready button once. The disabled button is skipped by Tab. It runs on GPUI's private headless platform without a display server.
+
+## Boundaries
+
+Keep compositor, display output, input devices, application launch policy, IPC, notification service, configuration and session management in separate host projects. A layer request is only a request; it never falls back to a floating window silently. No wallpaper setting, application launching, file operation or system configuration occurs through a widget alone.
+
+The backdrop is an occluding visual scrim, not a focus trap; hosts must remove/gate underlying actions and restore focus. The single-line field is not a full document editor, secret input, or undo history. Multiline/over-limit input is rejected rather than truncated. Physical IME/clipboard, mixed-direction shaping/selection, pointer drag, scaling, screen readers, compositor negotiation and native popup dismissal require workstation validation. Do not claim full accessibility or compositor compatibility from the headless checks.

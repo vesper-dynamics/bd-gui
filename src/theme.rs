@@ -57,6 +57,23 @@ pub struct Palette {
 }
 
 impl DesktopTheme {
+    /// Stable chooser ordering; persist the string identifier rather than an enum index.
+    pub const ALL: [Self; 3] = [Self::Vesper, Self::Obsidian, Self::Dawn];
+
+    /// Stable identifier for a host's saved appearance settings.
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Vesper => "vesper",
+            Self::Obsidian => "obsidian",
+            Self::Dawn => "dawn",
+        }
+    }
+
+    /// Resolve a saved identifier without silently accepting an unknown theme.
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|theme| theme.id() == id)
+    }
+
     /// Resolve this theme into concrete GPUI [`Hsla`] colors.
     pub fn palette(self) -> Palette {
         match self {
@@ -67,7 +84,7 @@ impl DesktopTheme {
                 hover: rgb(0x332b38).into(),
                 border: rgb(0x3e3543).into(),
                 muted: rgb(0xa398ab).into(),
-                focus: rgb(0x5c4456).into(),
+                focus: rgb(0x4e394b).into(),
                 accent: rgb(0xd2a8e8).into(),
                 success: rgb(0x8adebf).into(),
                 alert: rgb(0xffcb8f).into(),
@@ -108,7 +125,7 @@ impl DesktopTheme {
                 focus: rgb(0xe7d9e8).into(),
                 accent: rgb(0x7c3f99).into(),
                 success: rgb(0x1f7a5a).into(),
-                alert: rgb(0xa86416).into(),
+                alert: rgb(0x95560f).into(),
                 error: rgb(0xb8324a).into(),
                 body: rgb(0x241e28).into(),
                 diff_added_bg: rgb(0xe7f6ef).into(),
@@ -197,4 +214,43 @@ pub fn color(role: Role) -> Hsla {
 /// Deep recessed canvas surface behind framed panels and cards.
 pub fn canvas_bg() -> Hsla {
     palette().canvas
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn luminance(color: Hsla) -> f32 {
+        let rgb = gpui::Rgba::from(color);
+        let linear = |c: f32| {
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b)
+    }
+
+    fn contrast(a: Hsla, b: Hsla) -> f32 {
+        let a = luminance(a);
+        let b = luminance(b);
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn palette_text_pairs_have_at_least_four_point_five_contrast() {
+        for theme in DesktopTheme::ALL {
+            assert_eq!(DesktopTheme::from_id(theme.id()), Some(theme));
+            let p = theme.palette();
+            for fg in [p.body, p.muted, p.accent, p.success, p.alert, p.error] {
+                for bg in [p.canvas, p.panel, p.raised] {
+                    assert!(contrast(fg, bg) >= 4.5, "{theme:?}: {}", contrast(fg, bg));
+                }
+            }
+            assert!(contrast(p.body, p.focus) >= 4.5);
+            assert!(contrast(p.accent, p.focus) >= 4.5);
+        }
+        assert_eq!(DesktopTheme::from_id("unknown"), None);
+    }
 }

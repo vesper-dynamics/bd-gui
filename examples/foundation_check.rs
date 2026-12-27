@@ -1,0 +1,144 @@
+//! Exercise the actual GPUI adapters on a private headless platform. No real
+//! desktop, clipboard, input device, GPU or user files are used.
+use bd_gui::{
+    ActionAvailability, AppWindowSpec, ButtonVariant, TextField, action_button, keyboard_group,
+};
+use gpui::{
+    App, AppContext, Context, Entity, EntityInputHandler, Focusable, KeyDownEvent, KeyUpEvent,
+    Keystroke, PlatformInput, Window, div, prelude::*,
+};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+
+struct Fixture {
+    field: Entity<TextField>,
+    second: Entity<TextField>,
+    activations: Rc<Cell<u32>>,
+}
+
+impl gpui::Render for Fixture {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let ready = self.activations.clone();
+        let disabled = self.activations.clone();
+        keyboard_group(div())
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_4()
+            .child(self.field.clone())
+            .child(self.second.clone())
+            .child(action_button(
+                "ready",
+                "Ready",
+                ButtonVariant::Primary,
+                ActionAvailability::Ready,
+                move |_, _, _| ready.set(ready.get() + 1),
+            ))
+            .child(action_button(
+                "disabled",
+                "Disabled",
+                ButtonVariant::Secondary,
+                ActionAvailability::Disabled,
+                move |_, _, _| disabled.set(disabled.get() + 100),
+            ))
+    }
+}
+
+fn press(window: &mut Window, app: &mut App, key: &'static str) {
+    let stroke = Keystroke::parse(key).unwrap();
+    window.dispatch_event(
+        PlatformInput::KeyDown(KeyDownEvent {
+            keystroke: stroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        }),
+        app,
+    );
+    window.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke: stroke }), app);
+}
+
+fn main() {
+    let passed = Rc::new(Cell::new(false));
+    let result = passed.clone();
+    gpui_platform::headless().run(move |cx: &mut App| {
+        let activations = Rc::new(Cell::new(0));
+        let c = activations.clone();
+        let slot = Rc::new(RefCell::new(None));
+        let field_slot = slot.clone();
+        let window = cx.open_window(
+            AppWindowSpec::standard("org.babydragon.foundation.check")
+                .unwrap()
+                .options(cx, None),
+            move |_, cx| {
+                let field = cx
+                    .new(|cx| TextField::new("Synthetic field", "Input…", "abc", 64, cx).unwrap());
+                let second = cx
+                    .new(|cx| TextField::new("Second field", "Other input…", "z", 64, cx).unwrap());
+                *field_slot.borrow_mut() = Some((field.clone(), second.clone()));
+                cx.new(|_| Fixture {
+                    field,
+                    second,
+                    activations: c,
+                })
+            },
+        );
+        cx.spawn(async move |cx| {
+            let handle = window.await.expect("headless window");
+            let (field, second) = slot.borrow_mut().take().unwrap();
+            cx.update(|app| {
+                app.update_window(handle.into(), |_, window, app| {
+                    let focus = field.read(app).focus_handle(app);
+                    window.focus(&focus, app);
+                    window.draw(app).clear(app);
+                    field.update(app, |f, cx| {
+                        f.set_selected_text_range(1..2, window, cx);
+                        f.replace_and_mark_text_in_range(None, "か", None, window, cx);
+                        assert_eq!(f.text(), "abc");
+                    });
+                    window.draw(app).clear(app);
+                    field.update(app, |f, cx| {
+                        assert_eq!(f.marked_text_range(window, cx), Some(1..2));
+                        assert!(
+                            f.bounds_for_range(1..2, gpui::Bounds::default(), window, cx)
+                                .is_some()
+                        );
+                        f.replace_text_in_range(None, "かな", window, cx);
+                        assert_eq!(f.text(), "aかなc");
+                    });
+                    window.draw(app).clear(app);
+                    let _ = window.dispatch_keystroke(Keystroke::parse("x").unwrap(), app);
+                    assert_eq!(field.read(app).text(), "aかなxc");
+                    window.draw(app).clear(app);
+                    press(window, app, "tab");
+                    window.draw(app).clear(app);
+                    assert!(!focus.is_focused(window));
+                    assert!(second.read(app).focus_handle(app).is_focused(window));
+                    let _ = window.dispatch_keystroke(Keystroke::parse("y").unwrap(), app);
+                    assert_eq!(second.read(app).text(), "zy");
+                    assert_eq!(field.read(app).text(), "aかなxc");
+                    window.draw(app).clear(app);
+                    press(window, app, "tab");
+                    window.draw(app).clear(app);
+                    press(window, app, "enter");
+                    window.draw(app).clear(app);
+                    assert_eq!(activations.get(), 1);
+                    press(window, app, "tab");
+                    window.draw(app).clear(app);
+                    assert!(focus.is_focused(window));
+                    result.set(true);
+                    window.remove_window();
+                })
+            })
+            .unwrap();
+            cx.update(|app| app.quit());
+        })
+        .detach();
+    });
+    assert!(passed.get(), "headless foundation check did not finish");
+    println!(
+        "Headless paint, UTF-16 preedit/commit, keyboard activation and disabled traversal passed."
+    );
+}

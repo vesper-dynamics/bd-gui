@@ -2,18 +2,21 @@
 //!
 //! Run with: `cargo run --locked --example gallery`
 use bd_gui::{
-    ButtonVariant, DesktopTheme, Icon, Role, active_theme, badge, banner, button_variant,
-    canvas_bg, card, col, color, drag_spacer, icon_button, kbd, modal_backdrop, modal_card, pill,
-    progress_bar, resize_grips, row, section_label, segmented_track, set_theme, status_badge,
-    titlebar_shell, toggle_row,
+    ActionAvailability, AppWindowSpec, ButtonVariant, DesktopTheme, Icon, Role, TextField,
+    action_button, active_theme, badge, banner, button_variant, canvas_bg, card, col, color,
+    drag_spacer, icon_button, kbd, keyboard_group, modal_backdrop, modal_card, pill, progress_bar,
+    resize_grips, row, section_label, segmented_track, set_theme, status_badge, titlebar_shell,
+    toggle_row,
 };
-use gpui::{App, Context, Window, div, prelude::*, px};
+use gpui::{App, Context, Entity, Window, div, prelude::*, px};
 
 struct Gallery {
     tab: usize,
     reduced_motion: bool,
     show_modal: bool,
     progress: f32,
+    field: Entity<TextField>,
+    activation_count: usize,
 }
 
 impl gpui::Render for Gallery {
@@ -93,7 +96,26 @@ impl gpui::Render for Gallery {
                         .child(section_label("Buttons & Badges"))
                         .child(
                             row()
-                                .child(button_variant("b-pri", "Primary", ButtonVariant::Primary))
+                                .child(action_button(
+                                    "b-pri",
+                                    "Count",
+                                    ButtonVariant::Primary,
+                                    ActionAvailability::Ready,
+                                    cx.listener(|g, _, _, cx| {
+                                        g.activation_count += 1;
+                                        cx.notify();
+                                    }),
+                                ))
+                                .child(action_button(
+                                    "b-disabled",
+                                    "Disabled",
+                                    ButtonVariant::Secondary,
+                                    ActionAvailability::Disabled,
+                                    cx.listener(|g, _, _, cx| {
+                                        g.activation_count += 1000;
+                                        cx.notify();
+                                    }),
+                                ))
                                 .child(button_variant(
                                     "b-sec",
                                     "Secondary",
@@ -118,6 +140,17 @@ impl gpui::Render for Gallery {
                                 .child(kbd("Ctrl+T"))
                                 .child(kbd("Ctrl+S")),
                         ),
+                )
+                .child(
+                    card()
+                        .p_4()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .child(section_label("Native text entry and explicit actions"))
+                        .child(self.field.clone())
+                        .child(format!("Committed: {}", self.field.read(cx).text()))
+                        .child(format!("Activations: {}", self.activation_count)),
                 )
                 .child(
                     card()
@@ -205,7 +238,7 @@ impl gpui::Render for Gallery {
             grid
         };
 
-        div()
+        keyboard_group(div())
             .size_full()
             .flex()
             .flex_col()
@@ -238,15 +271,29 @@ impl gpui::Render for Gallery {
 fn main() {
     bd_gui::application().run(|cx: &mut App| {
         cx.on_window_closed(|cx, _| cx.quit()).detach();
-        let opening = cx.open_window(bd_gui::client_window(cx), |window, cx| {
-            window.set_window_title("bd-gui Gallery");
-            cx.new(|_| Gallery {
-                tab: 0,
-                reduced_motion: false,
-                show_modal: false,
-                progress: 0.45,
-            })
-        });
+        let opening = cx.open_window(
+            AppWindowSpec::standard("org.babydragon.gallery")
+                .expect("valid app ID")
+                .options(cx, None),
+            |window, cx| {
+                window.set_window_title("bd-gui Gallery");
+                cx.new(|cx| {
+                    let field = cx.new(|cx| {
+                        TextField::new("Example", "Type or paste text…", "", 4096, cx)
+                            .expect("valid initial value")
+                    });
+                    cx.observe(&field, |_, _, cx| cx.notify()).detach();
+                    Gallery {
+                        tab: 0,
+                        reduced_motion: false,
+                        show_modal: false,
+                        progress: 0.45,
+                        field,
+                        activation_count: 0,
+                    }
+                })
+            },
+        );
         cx.spawn(async move |cx| {
             if opening.await.is_ok() {
                 cx.update(|cx| cx.activate(true));

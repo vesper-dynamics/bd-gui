@@ -204,7 +204,12 @@ pub fn resize_grips(window: &Window) -> Vec<Div> {
 /// Fit two optional side panels while retaining the requested minimum center.
 /// Widths include each panel's grip. The end panel wins when both cannot fit.
 pub fn panel_widths(total: f32, center: f32, start: Option<f32>, end: Option<f32>) -> (f32, f32) {
-    let available = (total - center).max(0.);
+    let finite = |value: f32| if value.is_finite() { value.max(0.) } else { 0. };
+    let total = finite(total);
+    let center = finite(center).min(total);
+    let available = total - center;
+    let start = start.filter(|w| w.is_finite());
+    let end = end.filter(|w| w.is_finite());
     let left = start
         .filter(|_| available >= 160.)
         .map_or(0., |w| w.clamp(160., available));

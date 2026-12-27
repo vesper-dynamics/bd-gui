@@ -5,3 +5,8 @@ cargo fmt --all --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
+
+if [ "$(uname -s)" = Linux ]; then
+    env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --example foundation_check
+fi
+cargo run --locked --quiet --example desktop_surface -- --help >/dev/null

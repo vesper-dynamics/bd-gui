@@ -1,0 +1,189 @@
+//! Validated app-window and desktop-layer requests. No compositor policy or
+//! privileged system services live here; only the host opens these surfaces.
+
+use gpui::{App, Bounds, DisplayId, WindowBounds, WindowOptions, px, size};
+
+/// Positive logical dimensions, independent of monitor pixel density.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LogicalSize {
+    width: f32,
+    height: f32,
+}
+
+impl LogicalSize {
+    /// Reject dimensions outside 1..=32768 logical pixels, including non-finite values.
+    pub fn new(width: f32, height: f32) -> Result<Self, SurfaceError> {
+        if [width, height].into_iter().all(positive) {
+            Ok(Self { width, height })
+        } else {
+            Err(SurfaceError::InvalidDimensions)
+        }
+    }
+
+    /// Width in logical pixels.
+    pub const fn width(self) -> f32 {
+        self.width
+    }
+
+    /// Height in logical pixels.
+    pub const fn height(self) -> f32 {
+        self.height
+    }
+}
+
+/// Validation failure before any native window is requested.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SurfaceError {
+    /// Dimensions must be finite and positive, and the minimum must fit the initial size.
+    InvalidDimensions,
+    /// Identifier must contain only ASCII letters, digits, dots, underscores or hyphens.
+    InvalidIdentifier,
+    /// Desktop layer windows require Linux/Wayland support.
+    UnsupportedPlatform,
+}
+
+impl std::fmt::Display for SurfaceError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidDimensions => f.write_str("invalid logical surface dimensions"),
+            Self::InvalidIdentifier => f.write_str("invalid application ID or layer namespace"),
+            Self::UnsupportedPlatform => f.write_str("desktop layers require Linux Wayland"),
+        }
+    }
+}
+impl std::error::Error for SurfaceError {}
+
+fn positive(value: f32) -> bool {
+    value.is_finite() && (1.0..=32_768.0).contains(&value)
+}
+
+fn validate_identifier(value: &str) -> Result<(), SurfaceError> {
+    if !value.is_empty()
+        && value.len() <= 255
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+    {
+        Ok(())
+    } else {
+        Err(SurfaceError::InvalidIdentifier)
+    }
+}
+
+/// App window frame policy. A compositor can negotiate a different decoration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameStyle {
+    /// Use native decoration defaults.
+    Native,
+    /// Request client decoration where supported. Check the actual window before drawing grips.
+    Client,
+}
+
+/// A named, resizable, compositor-placed application window.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AppWindowSpec {
+    app_id: String,
+    initial: LogicalSize,
+    minimum: LogicalSize,
+    frame: FrameStyle,
+}
+
+impl AppWindowSpec {
+    /// Validate a window request; the minimum cannot exceed the initial size.
+    pub fn new(
+        app_id: impl Into<String>,
+        initial: LogicalSize,
+        minimum: LogicalSize,
+        frame: FrameStyle,
+    ) -> Result<Self, SurfaceError> {
+        let app_id = app_id.into();
+        validate_identifier(&app_id)?;
+        if minimum.width > initial.width || minimum.height > initial.height {
+            return Err(SurfaceError::InvalidDimensions);
+        }
+        Ok(Self {
+            app_id,
+            initial,
+            minimum,
+            frame,
+        })
+    }
+
+    /// Standard app dimensions (1240×760, minimum 480×400), with requested client frame.
+    pub fn standard(app_id: impl Into<String>) -> Result<Self, SurfaceError> {
+        Self::new(
+            app_id,
+            LogicalSize::new(1240., 760.)?,
+            LogicalSize::new(480., 400.)?,
+            FrameStyle::Client,
+        )
+    }
+
+    /// Build native options without opening or focusing any window.
+    pub fn options(&self, cx: &App, display: Option<DisplayId>) -> WindowOptions {
+        let mut options = WindowOptions {
+            app_id: Some(self.app_id.clone()),
+            display_id: display,
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                display,
+                size(px(self.initial.width), px(self.initial.height)),
+                cx,
+            ))),
+            window_min_size: Some(size(px(self.minimum.width), px(self.minimum.height))),
+            ..Default::default()
+        };
+        #[cfg(target_os = "linux")]
+        if self.frame == FrameStyle::Client {
+            options.window_decorations = Some(gpui::WindowDecorations::Client);
+        }
+        options
+    }
+}
+
+mod desktop;
+mod popup;
+pub use desktop::{Corner, DesktopRole, DesktopSurface, Edge};
+pub use popup::{PopupDirection, PopupInput, popup_options};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_bad_dimensions_and_ids() {
+        for bad in [0., -1., f32::NAN, f32::INFINITY] {
+            assert_eq!(
+                LogicalSize::new(bad, 20.),
+                Err(SurfaceError::InvalidDimensions)
+            );
+            assert_eq!(
+                DesktopSurface::new(
+                    "test",
+                    DesktopRole::Panel {
+                        edge: Edge::Top,
+                        thickness: bad,
+                        reserve_space: true
+                    }
+                ),
+                Err(SurfaceError::InvalidDimensions)
+            );
+        }
+        assert_eq!(
+            AppWindowSpec::standard(""),
+            Err(SurfaceError::InvalidIdentifier)
+        );
+        assert_eq!(
+            AppWindowSpec::standard("bad/name"),
+            Err(SurfaceError::InvalidIdentifier)
+        );
+        assert_eq!(
+            AppWindowSpec::new(
+                "org.babydragon.test",
+                LogicalSize::new(100., 100.).unwrap(),
+                LogicalSize::new(200., 100.).unwrap(),
+                FrameStyle::Native
+            ),
+            Err(SurfaceError::InvalidDimensions)
+        );
+    }
+}

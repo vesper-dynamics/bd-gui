@@ -347,9 +347,18 @@ pub fn banner(message: impl Into<SharedString>, role: Role) -> Div {
         .child(message.into())
 }
 
+/// Normalize progress, keeping non-finite measurements indeterminate at zero.
+pub fn progress_fraction(fraction: f32) -> f32 {
+    if fraction.is_finite() {
+        fraction.clamp(0., 1.)
+    } else {
+        0.
+    }
+}
+
 /// Horizontal progress bar clamped to `0.0..=1.0`.
 pub fn progress_bar(fraction: f32, role: Role) -> Div {
-    let pct = fraction.clamp(0.0, 1.0);
+    let pct = progress_fraction(fraction);
     div()
         .w_full()
         .h(px(6.))
@@ -365,4 +374,24 @@ pub fn progress_bar(fraction: f32, role: Role) -> Div {
                 .rounded_full()
                 .bg(color(role)),
         )
+}
+
+/// Named progress indicator exposing its numeric value to assistive technology.
+/// The host supplies the measurement; this component does not start any work.
+pub fn labelled_progress(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    fraction: f32,
+    role: Role,
+) -> Stateful<Div> {
+    let fraction = progress_fraction(fraction);
+    div()
+        .id(id)
+        .role(gpui::Role::ProgressIndicator)
+        .aria_label(label)
+        .aria_min_numeric_value(0.)
+        .aria_max_numeric_value(1.)
+        .aria_numeric_value(f64::from(fraction))
+        .w_full()
+        .child(progress_bar(fraction, role))
 }

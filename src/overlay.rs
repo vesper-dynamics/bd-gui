@@ -7,6 +7,8 @@ use bd_theme::Role;
 use gpui::{Div, SharedString, div, prelude::*, px, rgba};
 
 /// Full-window translucent scrim that occludes underlying pointer events.
+/// This is presentation, not a modal keyboard/focus barrier. The host must
+/// gate or remove underlying actions and route focus until explicitly dismissed.
 pub fn modal_backdrop() -> Div {
     div()
         .absolute()
