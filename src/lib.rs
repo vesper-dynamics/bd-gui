@@ -15,6 +15,7 @@ pub mod surface;
 pub mod text_field;
 pub mod text_model;
 pub mod theme;
+pub mod theme_sync;
 
 pub use actions::{ActionAvailability, action_button, keyboard_group};
 pub use bd_theme::Role;
@@ -39,6 +40,7 @@ pub use text_model::{TextBuffer, TextError};
 pub use theme::{
     DesktopTheme, Palette, TypeScale, active_theme, canvas_bg, color, palette, set_theme,
 };
+pub use theme_sync::{choose_shared_theme, start_theme_sync, theme_sync_error};
 
 use gpui::{App, Bounds, WindowBounds, WindowOptions, px, size};
 

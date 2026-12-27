@@ -41,3 +41,15 @@ settings drafts, expandable tree state, bounded stream history and a million
 virtual rows. Modal dialogs remove background input handlers while active and
 restore focus when closed. Run `cargo run --locked --example interaction_check`
 on the private headless platform. No Ratatui dependency is enabled by bd-gui.
+
+## Live suite appearance
+
+Call `start_theme_sync(cx, fallback, preview)` once from the application's
+startup; use `choose_shared_theme` for a deliberate palette choice and
+`active_theme()` when painting. A dedicated worker reads at bounded intervals
+and serializes explicit writes, then GPUI invalidates all open windows and
+requests a native frame. Missing/invalid settings never cause a write or reset.
+The optional initial preview is process-local until a new shared setting changes.
+`scripts/check` includes two independent private headless processes; the
+Baby Dragon integration's `theme-sync-smoke` runs real automatic nested Wayland
+repaints without the user's config.
