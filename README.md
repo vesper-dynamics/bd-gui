@@ -33,3 +33,11 @@ Call `application()` on the main thread and await GPUI's window creation task. T
 ## Appearance
 
 Twelve desktop themes: Vesper, Obsidian, Dawn, Aurora, Ember, Matrix, Ocean, Forest, Rose, Solar, Arctic and Midnight. Use `DesktopTheme::ALL` to enumerate choices, `id()` for stable persistence and `label()` for display. `next()` cycles the list. Added palettes use shared semantic colors with softly tinted desktop surfaces. Hosts own persistence and redraw.
+
+## Interaction reference
+
+The gallery's **Interaction** page shows shared commands/shortcuts, explicit
+settings drafts, expandable tree state, bounded stream history and a million
+virtual rows. Modal dialogs remove background input handlers while active and
+restore focus when closed. Run `cargo run --locked --example interaction_check`
+on the private headless platform. No Ratatui dependency is enabled by bd-gui.

@@ -25,3 +25,37 @@ The headless example paints two independent text fields, exercises native UTF-16
 Keep compositor, display output, input devices, application launch policy, IPC, notification service, configuration and session management in separate host projects. A layer request is only a request; it never falls back to a floating window silently. No wallpaper setting, application launching, file operation or system configuration occurs through a widget alone.
 
 The backdrop is an occluding visual scrim, not a focus trap; hosts must remove/gate underlying actions and restore focus. The single-line field is not a full document editor, secret input, or undo history. Multiline/over-limit input is rejected rather than truncated. Physical IME/clipboard, mixed-direction shaping/selection, pointer drag, scaling, screen readers, compositor negotiation and native popup dismissal require workstation validation. Do not claim full accessibility or compositor compatibility from the headless checks.
+
+## Shared interaction checkpoint
+
+The renderer-neutral `bd-ui` models are imported with default features disabled:
+no Ratatui, display server or terminal I/O dependency is required. A
+`command::Registry` owns typed action identities, availability and conflict-checked
+shortcut bindings. Both a menu and a shortcut yield intent only; host code
+rechecks availability and authority. `model::{VirtualRows, Stream, Draft}` cover
+viewport bounds, retained stream rows with eviction counts, and explicit settings
+transactions with conflict detection.
+
+`interaction::ModalScope` removes the background from the input tree and restores
+focus on deliberate close; use the modal branch instead of stacking it over
+interactive background controls. `interaction::virtual_list` renders only the
+visible range, with `selectable_row` for keyboard and accessibility cues. Shared
+`scrollbar` geometry clamps even on short tracks. The native gallery's Interaction
+page exercises a million virtual rows, a tree, typed commands and a settings
+draft. The private `interaction_check` tests actual modal keyboard routing,
+activation, cancellation and focus restoration.
+
+The optional `document` feature provides `document::DocumentField`, a bounded
+native multiline view over `bd_editor::document::session::Session`. Committed
+snapshots, byte selections and chronological history are owned by bd-editor.
+Only visible lines are shaped, native UTF-16 requests map to UTF-8 ranges, and
+temporary composition never commits until explicitly accepted. The widget has
+no file I/O. The headless document check exercises real native preedit, range
+geometry, newline and undo. Physical IME, bidi, clipboard, mouse and screen
+reader behavior remains to be validated, and overlapping surrounding-text
+composition requests fail closed rather than editing ambiguous ranges.
+
+Typed local drag payloads include source identity and a view revision. Dropping
+yields a proposal to validate; stale/self drops are rejected by the shared
+model. The gallery offers a keyboard alternative. External file drops and
+physical pointer sequences require separate validation.

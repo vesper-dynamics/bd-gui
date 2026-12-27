@@ -6,23 +6,7 @@ use gpui::{
     App, ClickEvent, CursorStyle, Div, SharedString, Stateful, Window, div, prelude::*, px,
 };
 
-/// Availability of an action, supplied by the host.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ActionAvailability {
-    /// May be invoked by a deliberate pointer, keyboard or accessibility click.
-    Ready,
-    /// Not available. No activation listener or tab stop is installed.
-    Disabled,
-    /// Work is already underway. No activation listener or tab stop is installed.
-    Busy,
-}
-
-impl ActionAvailability {
-    /// Whether the control may accept user activation.
-    pub const fn can_activate(self) -> bool {
-        matches!(self, Self::Ready)
-    }
-}
+pub use bd_ui::command::Availability as ActionAvailability;
 
 /// An accessible, keyboard-focusable action with an explicit callback.
 ///

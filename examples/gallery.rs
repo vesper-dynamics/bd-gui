@@ -1,18 +1,24 @@
 //! Standalone `bd-gui` component & theme gallery (second consumer of `bd-gui`).
 //!
 //! Run with: `cargo run --locked --example gallery`
+use bd_gui::interaction::ModalScope;
 use bd_gui::{
     ActionAvailability, AppWindowSpec, ButtonVariant, Icon, Role, TextField, action_button,
     active_theme, badge, banner, button_variant, canvas_bg, card, col, color, drag_spacer,
-    icon_button, kbd, keyboard_group, modal_backdrop, modal_card, pill, progress_bar, resize_grips,
-    row, section_label, segmented_track, set_theme, status_badge, titlebar_shell, toggle_row,
+    icon_button, kbd, keyboard_group, pill, progress_bar, resize_grips, row, section_label,
+    segmented_track, set_theme, status_badge, titlebar_shell, toggle_row,
 };
 use gpui::{App, Context, Entity, Window, div, prelude::*, px};
+#[path = "support/interaction.rs"]
+mod interaction;
 
 struct Gallery {
     tab: usize,
     reduced_motion: bool,
-    show_modal: bool,
+    modal: ModalScope,
+    demo: Entity<interaction::Demo>,
+    #[cfg(feature = "document")]
+    document: Entity<bd_gui::document::DocumentField>,
     progress: f32,
     field: Entity<TextField>,
     activation_count: usize,
@@ -20,45 +26,89 @@ struct Gallery {
 
 impl gpui::Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.modal.is_open() {
+            return self
+                .modal
+                .dialog(
+                    "Example modal",
+                    420.,
+                    col()
+                        .child(
+                            "The background is removed from the native input tree. Escape cancels.",
+                        )
+                        .child(action_button(
+                            "close-modal",
+                            "Close",
+                            ButtonVariant::Primary,
+                            ActionAvailability::Ready,
+                            cx.listener(|g, _, w, cx| {
+                                g.modal.close(w, cx);
+                                cx.notify();
+                            }),
+                        )),
+                    cx.listener(|g, _, w, cx| {
+                        g.modal.close(w, cx);
+                        cx.notify();
+                    }),
+                )
+                .bg(canvas_bg());
+        }
         let client = matches!(
             window.window_decorations(),
             gpui::Decorations::Client { .. }
         );
         let theme = active_theme();
-        let header = titlebar_shell()
-            .child(
-                div()
-                    .pl_2()
-                    .text_color(color(Role::Body))
-                    .child("bd-gui Gallery"),
-            )
-            .child(drag_spacer(client))
-            .child(
-                segmented_track()
-                    .child(
-                        pill("g-tab-0", "Controls", self.tab == 0).on_click(cx.listener(
-                            |g, _, _, cx| {
-                                g.tab = 0;
-                                cx.notify();
-                            },
-                        )),
-                    )
-                    .child(
-                        pill("g-tab-1", "Icons", self.tab == 1).on_click(cx.listener(
-                            |g, _, _, cx| {
-                                g.tab = 1;
-                                cx.notify();
-                            },
-                        )),
-                    ),
-            )
-            .child(drag_spacer(client))
-            .child(pill("theme", theme.label(), false).on_click(cx.listener(
-                move |_, _, _, cx| {
-                    set_theme(theme.next());
-                    cx.notify();
-                },
-            )));
+        let header =
+            titlebar_shell()
+                .child(
+                    div()
+                        .pl_2()
+                        .text_color(color(Role::Body))
+                        .child("bd-gui Gallery"),
+                )
+                .child(drag_spacer(client))
+                .child(
+                    segmented_track()
+                        .child(
+                            pill("g-tab-0", "Controls", self.tab == 0).on_click(cx.listener(
+                                |g, _, _, cx| {
+                                    g.tab = 0;
+                                    cx.notify();
+                                },
+                            )),
+                        )
+                        .child(
+                            pill("g-tab-1", "Icons", self.tab == 1).on_click(cx.listener(
+                                |g, _, _, cx| {
+                                    g.tab = 1;
+                                    cx.notify();
+                                },
+                            )),
+                        )
+                        .child(
+                            pill("g-tab-2", "Interaction", self.tab == 2).on_click(cx.listener(
+                                |g, _, _, cx| {
+                                    g.tab = 2;
+                                    cx.notify();
+                                },
+                            )),
+                        )
+                        .when(cfg!(feature = "document"), |d| {
+                            d.child(pill("g-tab-3", "Document", self.tab == 3).on_click(
+                                cx.listener(|g, _, _, cx| {
+                                    g.tab = 3;
+                                    cx.notify();
+                                }),
+                            ))
+                        }),
+                )
+                .child(drag_spacer(client))
+                .child(pill("theme", theme.label(), false).on_click(cx.listener(
+                    move |_, _, _, cx| {
+                        set_theme(theme.next());
+                        cx.notify();
+                    },
+                )));
 
         let body = if self.tab == 0 {
             col()
@@ -103,8 +153,8 @@ impl gpui::Render for Gallery {
                                 .child(button_variant("b-dan", "Danger", ButtonVariant::Danger))
                                 .child(
                                     button_variant("b-mod", "Open modal", ButtonVariant::Secondary)
-                                        .on_click(cx.listener(|g, _, _, cx| {
-                                            g.show_modal = true;
+                                        .on_click(cx.listener(|g, _, w, cx| {
+                                            g.modal.open(w, cx);
                                             cx.notify();
                                         })),
                                 ),
@@ -152,6 +202,17 @@ impl gpui::Render for Gallery {
                             Role::Info,
                         )),
                 )
+        } else if self.tab == 2 {
+            div().size_full().child(self.demo.clone())
+        } else if self.tab == 3 {
+            #[cfg(feature = "document")]
+            {
+                div().size_full().p_3().child(self.document.clone())
+            }
+            #[cfg(not(feature = "document"))]
+            {
+                div()
+            }
         } else {
             let mut grid = div().flex().flex_wrap().gap_3().p_6();
             for (i, icon) in [
@@ -225,29 +286,20 @@ impl gpui::Render for Gallery {
             .text_color(color(Role::Body))
             .child(header)
             .child(div().flex_1().flex().justify_center().child(body))
-            .when(self.show_modal, |root| {
-                root.child(
-                    modal_backdrop().child(
-                        modal_card("Example modal", 420.)
-                            .child("Modal backdrops occlude underlying pointer events.")
-                            .child(
-                                row().justify_end().child(
-                                    button_variant("close-modal", "Close", ButtonVariant::Primary)
-                                        .on_click(cx.listener(|g, _, _, cx| {
-                                            g.show_modal = false;
-                                            cx.notify();
-                                        })),
-                                ),
-                            ),
-                    ),
-                )
-            })
             .children(resize_grips(window))
     }
 }
 
 fn main() {
-    bd_gui::application().run(|cx: &mut App| {
+    let headless = std::env::args().skip(1).any(|a| a == "--headless");
+    let application = if headless {
+        gpui_platform::headless()
+    } else {
+        bd_gui::application()
+    };
+    let passed = std::rc::Rc::new(std::cell::Cell::new(false));
+    let result = passed.clone();
+    application.run(move |cx: &mut App| {
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         let opening = cx.open_window(
             AppWindowSpec::standard("org.babydragon.gallery")
@@ -264,7 +316,14 @@ fn main() {
                     Gallery {
                         tab: 0,
                         reduced_motion: false,
-                        show_modal: false,
+                        modal: ModalScope::new(cx),
+                        demo: cx.new(|_| interaction::Demo::new()),
+                        #[cfg(feature = "document")]
+                        document: cx.new(|cx| bd_gui::document::DocumentField::new(
+                            "Synthetic Markdown document",
+                            "# Baby Dragon\n\nThis is a real bd-editor document.\nType, paste, select, undo, and navigate.\nNo file is connected.",
+                            256*1024, cx
+                        ).expect("bounded synthetic document")),
                         progress: 0.45,
                         field,
                         activation_count: 0,
@@ -273,10 +332,26 @@ fn main() {
             },
         );
         cx.spawn(async move |cx| {
-            if opening.await.is_ok() {
-                cx.update(|cx| cx.activate(true));
-            }
+            if let Ok(handle) = opening.await {
+                cx.update(|app| {
+                    if headless {
+                        app.update_window(handle.into(), |root, w, app| {
+                            let root = root.downcast::<Gallery>().expect("gallery");
+                            for tab in 0..if cfg!(feature = "document") { 4 } else { 3 } {
+                                root.update(app, |gallery,cx| { gallery.tab=tab; cx.notify(); });
+                                w.draw(app).clear(app);
+                            }
+                            result.set(true); w.remove_window();
+                        }).expect("private gallery window");
+                        app.quit();
+                    } else { app.activate(true); }
+                });
+            } else if headless { cx.update(|app| app.quit()); }
         })
         .detach();
     });
+    if headless {
+        assert!(passed.get(), "headless gallery did not paint all pages");
+        println!("All reference gallery pages painted privately.");
+    }
 }

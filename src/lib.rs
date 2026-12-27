@@ -3,9 +3,14 @@
 
 pub mod actions;
 pub mod controls;
+#[cfg(feature = "document")]
+pub mod document;
+pub mod drag;
 pub mod icons;
+pub mod interaction;
 pub mod layout;
 pub mod overlay;
+pub mod scrollbar;
 pub mod surface;
 pub mod text_field;
 pub mod text_model;
@@ -13,6 +18,7 @@ pub mod theme;
 
 pub use actions::{ActionAvailability, action_button, keyboard_group};
 pub use bd_theme::Role;
+pub use bd_ui::{Choice, Focus, Tree, command, model};
 pub use controls::{
     ButtonVariant, badge, banner, button, button_variant, card, col, kbd, labelled_progress,
     list_row, pill, progress_bar, progress_fraction, row, section_label, segmented_track,
