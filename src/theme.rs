@@ -1,5 +1,5 @@
 //! Desktop palettes, semantic colors, and diff/typography tokens for `bd-gui`.
-use bd_theme::Role;
+use bd_theme::{Ink, Role, Theme};
 use gpui::{Hsla, Pixels, px, rgb};
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -15,6 +15,24 @@ pub enum DesktopTheme {
     Obsidian,
     /// Calm warm light palette for bright workspaces.
     Dawn,
+    /// Mint and sea green.
+    Aurora,
+    /// Warm copper and orange.
+    Ember,
+    /// Green phosphor on black.
+    Matrix,
+    /// Cyan on deep blue.
+    Ocean,
+    /// Woodland green.
+    Forest,
+    /// Rose and plum.
+    Rose,
+    /// Warm amber.
+    Solar,
+    /// Frosted light blue.
+    Arctic,
+    /// Deep indigo.
+    Midnight,
 }
 
 /// Complete resolved color table for a [`DesktopTheme`].
@@ -58,7 +76,20 @@ pub struct Palette {
 
 impl DesktopTheme {
     /// Stable chooser ordering; persist the string identifier rather than an enum index.
-    pub const ALL: [Self; 3] = [Self::Vesper, Self::Obsidian, Self::Dawn];
+    pub const ALL: [Self; 12] = [
+        Self::Vesper,
+        Self::Obsidian,
+        Self::Dawn,
+        Self::Aurora,
+        Self::Ember,
+        Self::Matrix,
+        Self::Ocean,
+        Self::Forest,
+        Self::Rose,
+        Self::Solar,
+        Self::Arctic,
+        Self::Midnight,
+    ];
 
     /// Stable identifier for a host's saved appearance settings.
     pub const fn id(self) -> &'static str {
@@ -66,12 +97,46 @@ impl DesktopTheme {
             Self::Vesper => "vesper",
             Self::Obsidian => "obsidian",
             Self::Dawn => "dawn",
+            Self::Aurora => "aurora",
+            Self::Ember => "ember",
+            Self::Matrix => "matrix",
+            Self::Ocean => "ocean",
+            Self::Forest => "forest",
+            Self::Rose => "rose",
+            Self::Solar => "solar",
+            Self::Arctic => "arctic",
+            Self::Midnight => "midnight",
         }
+    }
+
+    /// Human-readable label for theme pickers.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Vesper => "Vesper",
+            Self::Obsidian => "Obsidian",
+            Self::Dawn => "Dawn",
+            Self::Aurora => "Aurora",
+            Self::Ember => "Ember",
+            Self::Matrix => "Matrix",
+            Self::Ocean => "Ocean",
+            Self::Forest => "Forest",
+            Self::Rose => "Rose",
+            Self::Solar => "Solar",
+            Self::Arctic => "Arctic",
+            Self::Midnight => "Midnight",
+        }
+    }
+
+    /// Cycle in chooser order without mutating saved preferences.
+    pub fn next(self) -> Self {
+        Self::ALL[(self as usize + 1) % Self::ALL.len()]
     }
 
     /// Resolve a saved identifier without silently accepting an unknown theme.
     pub fn from_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|theme| theme.id() == id)
+        Self::ALL
+            .into_iter()
+            .find(|theme| theme.id() == id || theme.label() == id)
     }
 
     /// Resolve this theme into concrete GPUI [`Hsla`] colors.
@@ -134,6 +199,18 @@ impl DesktopTheme {
                 diff_added_inline: rgb(0xc6ebd9).into(),
                 diff_removed_inline: rgb(0xf5c8d2).into(),
             },
+            other => shared_palette(match other {
+                Self::Aurora => Theme::Aurora,
+                Self::Ember => Theme::Ember,
+                Self::Matrix => Theme::Matrix,
+                Self::Ocean => Theme::Ocean,
+                Self::Forest => Theme::Forest,
+                Self::Rose => Theme::Rose,
+                Self::Solar => Theme::Solar,
+                Self::Arctic => Theme::Arctic,
+                Self::Midnight => Theme::Midnight,
+                _ => Theme::Vesper,
+            }),
         }
     }
 
@@ -141,6 +218,57 @@ impl DesktopTheme {
     pub fn color(self, role: Role) -> Hsla {
         self.palette().role(role)
     }
+}
+
+// New desktop choices draw their semantic inks from the common theme crate.
+// RGB interpolation gives the desktop softly tinted surfaces and diff fills,
+// without assuming that a terminal's palette slots are physically remapped.
+fn shared_palette(theme: Theme) -> Palette {
+    let resolve = |ink: Option<u8>| {
+        let [r, g, b] = ink.and_then(|i| Ink::Index(i).rgb()).unwrap_or_default();
+        rgb((u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)).into()
+    };
+    let fg = |role| resolve(theme.paint(role).fg);
+    let bg = |role| resolve(theme.paint(role).bg);
+    let canvas = bg(Role::Body);
+    let body = fg(Role::Body);
+    let accent = fg(Role::Accent);
+    let muted = fg(Role::Muted);
+    let success = fg(Role::Success);
+    let alert = fg(Role::Alert);
+    let error = fg(Role::Error);
+    Palette {
+        canvas,
+        panel: tint(canvas, accent, 0.035),
+        raised: tint(canvas, accent, 0.065),
+        hover: tint(canvas, accent, 0.10),
+        border: tint(canvas, accent, 0.20),
+        muted,
+        focus: tint(canvas, accent, 0.14),
+        accent,
+        success,
+        alert,
+        error,
+        body,
+        diff_added_bg: tint(canvas, success, 0.10),
+        diff_removed_bg: tint(canvas, error, 0.10),
+        diff_modified_bg: tint(canvas, alert, 0.08),
+        diff_added_inline: tint(canvas, success, 0.18),
+        diff_removed_inline: tint(canvas, error, 0.18),
+    }
+}
+
+fn tint(base: Hsla, accent: Hsla, amount: f32) -> Hsla {
+    let a = gpui::Rgba::from(base);
+    let b = gpui::Rgba::from(accent);
+    let mix = |x, y| x + (y - x) * amount;
+    gpui::Rgba {
+        r: mix(a.r, b.r),
+        g: mix(a.g, b.g),
+        b: mix(a.b, b.b),
+        a: 1.0,
+    }
+    .into()
 }
 
 impl Palette {
@@ -184,20 +312,15 @@ impl TypeScale {
 
 /// Active desktop theme currently used by [`color`], [`canvas_bg`], and [`palette`].
 pub fn active_theme() -> DesktopTheme {
-    match ACTIVE_THEME.load(Ordering::Relaxed) {
-        1 => DesktopTheme::Obsidian,
-        2 => DesktopTheme::Dawn,
-        _ => DesktopTheme::Vesper,
-    }
+    DesktopTheme::ALL
+        .get(usize::from(ACTIVE_THEME.load(Ordering::Relaxed)))
+        .copied()
+        .unwrap_or_default()
 }
 
 /// Set the active desktop theme for subsequent GPUI renders.
 pub fn set_theme(theme: DesktopTheme) {
-    let code = match theme {
-        DesktopTheme::Vesper => 0,
-        DesktopTheme::Obsidian => 1,
-        DesktopTheme::Dawn => 2,
-    };
+    let code = theme as u8;
     ACTIVE_THEME.store(code, Ordering::Relaxed);
 }
 
@@ -242,15 +365,22 @@ mod tests {
     fn palette_text_pairs_have_at_least_four_point_five_contrast() {
         for theme in DesktopTheme::ALL {
             assert_eq!(DesktopTheme::from_id(theme.id()), Some(theme));
+            assert_eq!(DesktopTheme::from_id(theme.label()), Some(theme));
             let p = theme.palette();
             for fg in [p.body, p.muted, p.accent, p.success, p.alert, p.error] {
                 for bg in [p.canvas, p.panel, p.raised] {
                     assert!(contrast(fg, bg) >= 4.5, "{theme:?}: {}", contrast(fg, bg));
                 }
             }
-            assert!(contrast(p.body, p.focus) >= 4.5);
-            assert!(contrast(p.accent, p.focus) >= 4.5);
+            assert!(contrast(p.body, p.focus) >= 4.5, "{theme:?} body/focus");
+            assert!(contrast(p.accent, p.focus) >= 4.5, "{theme:?} accent/focus");
         }
         assert_eq!(DesktopTheme::from_id("unknown"), None);
+        let mut theme = DesktopTheme::default();
+        for expected in DesktopTheme::ALL {
+            assert_eq!(theme, expected);
+            theme = theme.next();
+        }
+        assert_eq!(theme, DesktopTheme::default());
     }
 }

@@ -12,7 +12,7 @@ New applications should start from [the foundation contract](docs/foundation.md)
 
 | Module | Exports | Purpose |
 | --- | --- | --- |
-| `theme` | `DesktopTheme::{Vesper, Obsidian, Dawn}`, `Palette`, `TypeScale`, `color`, `canvas_bg` | Curated desktop palettes mapped from `bd-theme::Role`, diff highlight backgrounds, and typography scale |
+| `theme` | `DesktopTheme::{ALL, from_id, label, next}`, `Palette`, `TypeScale`, `color`, `canvas_bg` | Curated desktop palettes mapped from `bd-theme::Role`, diff highlight backgrounds, and typography scale |
 | `icons` | `Icon` (23 icons), `icon_view`, `icon_button` | Crisp procedural 16×16 vector icons drawn via GPUI `PathBuilder` (zero external SVG assets) |
 | `controls` | `button`, `button_variant` (`ButtonVariant`), `pill`, `segmented_track`, `tool`, `card`, `badge`, `status_badge`, `kbd`, `list_row`, `toggle_row`, `select_button`, `banner`, `progress_bar`, `section_label`, `row`, `col` | Reusable interactive controls, form switches, keycaps, badges, and progress indicators |
 | `layout` | `titlebar_shell`, `drag_spacer`, `activity_rail`, `pane_header`, `splitter_v`, `splitter_h`, `divider_v`, `divider_h`, `empty_state`, `resize_grips`, `panel_widths` | Window chrome, compositor-safe drag spacers, responsive side-panel clamping, and splitters |
@@ -29,3 +29,7 @@ Place `bd-theme` beside this checkout and run `./scripts/check` with Rust 1.100.
 ## Boundary
 
 Call `application()` on the main thread and await GPUI's window creation task. The host owns routing, focus, control actions, and shutdown. [GPUI](https://github.com/zed-industries/gpui) is pre-1.0 (Apache-2.0) and pinned alongside `gpui_platform` at `0.3.0`.
+
+## Appearance
+
+Twelve desktop themes: Vesper, Obsidian, Dawn, Aurora, Ember, Matrix, Ocean, Forest, Rose, Solar, Arctic and Midnight. Use `DesktopTheme::ALL` to enumerate choices, `id()` for stable persistence and `label()` for display. `next()` cycles the list. Added palettes use shared semantic colors with softly tinted desktop surfaces. Hosts own persistence and redraw.

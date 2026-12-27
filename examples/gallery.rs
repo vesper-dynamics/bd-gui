@@ -2,11 +2,10 @@
 //!
 //! Run with: `cargo run --locked --example gallery`
 use bd_gui::{
-    ActionAvailability, AppWindowSpec, ButtonVariant, DesktopTheme, Icon, Role, TextField,
-    action_button, active_theme, badge, banner, button_variant, canvas_bg, card, col, color,
-    drag_spacer, icon_button, kbd, keyboard_group, modal_backdrop, modal_card, pill, progress_bar,
-    resize_grips, row, section_label, segmented_track, set_theme, status_badge, titlebar_shell,
-    toggle_row,
+    ActionAvailability, AppWindowSpec, ButtonVariant, Icon, Role, TextField, action_button,
+    active_theme, badge, banner, button_variant, canvas_bg, card, col, color, drag_spacer,
+    icon_button, kbd, keyboard_group, modal_backdrop, modal_card, pill, progress_bar, resize_grips,
+    row, section_label, segmented_track, set_theme, status_badge, titlebar_shell, toggle_row,
 };
 use gpui::{App, Context, Entity, Window, div, prelude::*, px};
 
@@ -54,33 +53,12 @@ impl gpui::Render for Gallery {
                     ),
             )
             .child(drag_spacer(client))
-            .child(
-                segmented_track()
-                    .child(
-                        pill("th-vesper", "Vesper", theme == DesktopTheme::Vesper).on_click(
-                            cx.listener(|_, _, _, cx| {
-                                set_theme(DesktopTheme::Vesper);
-                                cx.notify();
-                            }),
-                        ),
-                    )
-                    .child(
-                        pill("th-obsidian", "Obsidian", theme == DesktopTheme::Obsidian).on_click(
-                            cx.listener(|_, _, _, cx| {
-                                set_theme(DesktopTheme::Obsidian);
-                                cx.notify();
-                            }),
-                        ),
-                    )
-                    .child(
-                        pill("th-dawn", "Dawn", theme == DesktopTheme::Dawn).on_click(cx.listener(
-                            |_, _, _, cx| {
-                                set_theme(DesktopTheme::Dawn);
-                                cx.notify();
-                            },
-                        )),
-                    ),
-            );
+            .child(pill("theme", theme.label(), false).on_click(cx.listener(
+                move |_, _, _, cx| {
+                    set_theme(theme.next());
+                    cx.notify();
+                },
+            )));
 
         let body = if self.tab == 0 {
             col()

@@ -93,11 +93,7 @@ mod tests {
 
     #[test]
     fn desktop_themes_resolve_all_roles_and_icons_stay_in_bounds() {
-        for theme in [
-            DesktopTheme::Vesper,
-            DesktopTheme::Obsidian,
-            DesktopTheme::Dawn,
-        ] {
+        for theme in DesktopTheme::ALL {
             let p = theme.palette();
             assert_ne!(p.panel, p.body);
             assert_eq!(theme.color(Role::Accent), p.accent);
