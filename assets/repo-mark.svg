@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title id="title">bd-gui repository mark: layered graphical windows and pointer</title>
+  <rect x="3" y="3" width="90" height="90" rx="20" fill="#171321" stroke="#342942" stroke-width="2"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="18" y="20" width="49" height="40" rx="6" stroke="#bd9bf4" stroke-width="4"/><path d="M18 32H67M26 26H30M35 26H39" stroke="#f4f0fc" stroke-width="3"/><path d="M48 45H72A6 6 0 0 1 78 51V70A6 6 0 0 1 72 76H48A6 6 0 0 1 42 70V51A6 6 0 0 1 48 45Z" fill="#171321" stroke="#bd9bf4" stroke-width="4"/><path d="M52 52V67L58 62 63 70 66 68 61 60 69 59Z" fill="#f4f0fc" stroke="none"/>
+  </g>
+</svg>

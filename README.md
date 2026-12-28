@@ -1,6 +1,10 @@
 # bd-gui
 
+<img align="right" src="assets/repo-mark.svg" alt="bd-gui repository mark: layered graphical windows and pointer" width="96" height="96">
+
 Shared GPUI desktop component, icon, layout, overlay, and theming system for native Baby Dragon applications.
+
+[Build & run](#build--verify) · [Checks](scripts/check) · [Development checkpoint](HANDOFF.md) · [Baby Dragon](https://github.com/vesper-dynamics/baby-dragon)
 
 **Status:** `0.5.0-dev` · Linux (Wayland & X11) · `#![forbid(unsafe_code)]` · `#![deny(missing_docs)]`
 
@@ -24,7 +28,7 @@ New applications should start from [the foundation contract](docs/foundation.md)
 
 ## Build & verify
 
-Place `bd-theme` beside this checkout and run `./scripts/check` with Rust 1.100.1. Consumers include [Synweft](../synweft/README.md) and [MP3 Diags](../bd-mp3diags/README.md). Run `cargo run --locked --example gallery` or `cargo run --locked --example desktop_surface` to try the shared components.
+Place `bd-theme` beside this checkout and run `./scripts/check` with Rust 1.100.1. Consumers include [Synweft](https://github.com/vesper-dynamics/synweft/blob/main/README.md) and [MP3 Diags](https://github.com/vesper-dynamics/bd-mp3diags/blob/main/README.md). Run `cargo run --locked --example gallery` or `cargo run --locked --example desktop_surface` to try the shared components.
 
 ## Boundary
 
