@@ -1,9 +1,23 @@
 //! Desktop palettes, semantic colors, and diff/typography tokens for `bd-gui`.
-use bd_theme::{Ink, Role, Theme};
+use bd_theme::{Ink, Role, Theme, settings::FontScale};
 use gpui::{Hsla, Pixels, px, rgb};
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU16, Ordering};
 
 static ACTIVE_THEME: AtomicU8 = AtomicU8::new(0);
+static ACTIVE_FONT_SCALE: AtomicU16 = AtomicU16::new(100);
+
+/// Current process-local UI font scale; shared sync updates it on confirmed writes.
+pub fn active_font_scale() -> FontScale {
+    FontScale::new(ACTIVE_FONT_SCALE.load(Ordering::Relaxed)).unwrap_or_default()
+}
+pub(crate) fn set_font_scale(scale: FontScale) {
+    ACTIVE_FONT_SCALE.store(scale.percent(), Ordering::Relaxed);
+}
+/// Apply the current UI font scale to an explicit typography/line-height size.
+/// This deliberately does not alter arbitrary layout dimensions or icons.
+pub fn scale_font(px: Pixels) -> Pixels {
+    px * active_font_scale().factor()
+}
 
 /// Curated desktop color themes sharing `bd-theme::Role` semantics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -308,6 +322,31 @@ impl TypeScale {
     pub const LG: Pixels = px(18.);
     /// Document and modal hero titles (`22px`).
     pub const XL: Pixels = px(22.);
+
+    /// Scaled badge/metadata text. Legacy constants above remain unscaled.
+    pub fn xs() -> Pixels {
+        scale_font(Self::XS)
+    }
+    /// Scaled secondary text.
+    pub fn sm() -> Pixels {
+        scale_font(Self::SM)
+    }
+    /// Scaled standard UI text.
+    pub fn base() -> Pixels {
+        scale_font(Self::BASE)
+    }
+    /// Scaled body/panel text.
+    pub fn md() -> Pixels {
+        scale_font(Self::MD)
+    }
+    /// Scaled prominent heading.
+    pub fn lg() -> Pixels {
+        scale_font(Self::LG)
+    }
+    /// Scaled document/modal hero title.
+    pub fn xl() -> Pixels {
+        scale_font(Self::XL)
+    }
 }
 
 /// Active desktop theme currently used by [`color`], [`canvas_bg`], and [`palette`].

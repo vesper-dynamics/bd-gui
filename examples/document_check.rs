@@ -19,9 +19,22 @@ fn press(w: &mut Window, app: &mut App, key: &'static str) {
     w.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke: stroke }), app);
 }
 fn main() {
+    let percent = std::env::args()
+        .nth(1)
+        .map_or(100, |arg| arg.parse::<u16>().unwrap());
+    let scale = bd_gui::FontScale::new(percent).unwrap();
+    let directory = std::env::temp_dir().join(format!(
+        "bd-gui-scaled-document_check-{}",
+        std::process::id()
+    ));
+    std::fs::create_dir(&directory).unwrap();
+    let store = bd_theme::settings::ThemeStore::at(directory.join("settings.json"));
+    store.write_font_scale(scale).unwrap();
     let passed = Rc::new(Cell::new(false));
     let result = passed.clone();
     gpui_platform::headless().run(move |cx: &mut App| {
+        bd_gui::theme_sync::start_with_store(cx, store, bd_gui::DesktopTheme::Vesper, None);
+        assert_eq!(bd_gui::active_font_scale(), scale);
         let opening = cx.open_window(
             AppWindowSpec::standard("org.babydragon.document.check")
                 .unwrap()
@@ -48,9 +61,17 @@ fn main() {
                     w.draw(app).clear(app);
                     field.update(app, |this, cx| {
                         let range = this.marked_text_range(w, cx).unwrap();
+                        let bounds = this
+                            .bounds_for_range(range.clone(), gpui::Bounds::default(), w, cx)
+                            .unwrap();
                         assert!(
-                            this.bounds_for_range(range, gpui::Bounds::default(), w, cx)
-                                .is_some()
+                            (f32::from(bounds.size.height) - 22. * scale.factor()).abs() < 0.01
+                        );
+                        let inside = gpui::point(bounds.left(), bounds.bottom() - gpui::px(1.));
+                        let hit = this.character_index_for_point(inside, w, cx).unwrap();
+                        assert!(
+                            hit >= range.start && hit <= range.end,
+                            "scaled row hit must use the painted line height"
                         );
                         this.replace_text_in_range(None, "かな", w, cx);
                     });
@@ -73,6 +94,7 @@ fn main() {
         })
         .detach();
     });
+    std::fs::remove_dir_all(directory).unwrap();
     assert!(passed.get());
     println!("Native multiline IME, visible range geometry, newline and undo passed.");
 }

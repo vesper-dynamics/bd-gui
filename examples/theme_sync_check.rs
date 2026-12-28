@@ -1,7 +1,8 @@
 //! Two independent GUI processes repaint after a shared atomic choice.
 //! Uses only disposable settings and GPUI's private headless backend.
 use bd_gui::{
-    AppWindowSpec, DesktopTheme, active_theme, choose_shared_theme, theme_sync::start_with_store,
+    AppWindowSpec, DesktopTheme, FontScale, TypeScale, active_font_scale, active_theme,
+    choose_shared_font_scale, choose_shared_theme, theme_sync::start_with_store,
 };
 use bd_theme::{Theme, settings::ThemeStore};
 use gpui::{App, AppContext, Context, Window, div, prelude::*};
@@ -17,15 +18,23 @@ use std::{
 
 struct Sample {
     painted: Rc<Cell<DesktopTheme>>,
+    painted_scale: Rc<Cell<FontScale>>,
+    painted_size: Rc<Cell<f32>>,
 }
 impl gpui::Render for Sample {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let theme = active_theme();
         self.painted.set(theme);
+        self.painted_scale.set(active_font_scale());
+        self.painted_size.set(f32::from(TypeScale::base()));
         div()
             .size_full()
             .bg(bd_gui::canvas_bg())
-            .child(theme.label())
+            .child(bd_gui::button_variant(
+                "shared-control",
+                theme.label(),
+                bd_gui::ButtonVariant::Primary,
+            ))
     }
 }
 fn gui(path: PathBuf, publisher: bool, headless: bool) {
@@ -40,11 +49,22 @@ fn gui(path: PathBuf, publisher: bool, headless: bool) {
         start_with_store(app, ThemeStore::at(path), DesktopTheme::Vesper, None);
         let painted = Rc::new(Cell::new(DesktopTheme::Matrix));
         let marker = painted.clone();
+        let painted_scale = Rc::new(Cell::new(FontScale::DEFAULT));
+        let painted_size = Rc::new(Cell::new(0.0));
+        let scale_marker = painted_scale.clone();
+        let size_marker = painted_size.clone();
+        let target_scale = FontScale::new(125).unwrap();
         let opening = app.open_window(
             AppWindowSpec::standard("org.babydragon.theme.sync.check")
                 .unwrap()
                 .options(app, None),
-            |_, cx| cx.new(|_| Sample { painted: marker }),
+            |_, cx| {
+                cx.new(|_| Sample {
+                    painted: marker,
+                    painted_scale: scale_marker,
+                    painted_size: size_marker,
+                })
+            },
         );
         app.spawn(async move |cx| {
             let handle = opening.await.unwrap();
@@ -68,6 +88,7 @@ fn gui(path: PathBuf, publisher: bool, headless: bool) {
             std::io::stdout().flush().unwrap();
             if publisher {
                 assert!(cx.update(|app| choose_shared_theme(app, DesktopTheme::Ocean)));
+                assert!(cx.update(|app| choose_shared_font_scale(app, target_scale)));
             }
             let deadline = Instant::now() + Duration::from_secs(6);
             loop {
@@ -77,7 +98,10 @@ fn gui(path: PathBuf, publisher: bool, headless: bool) {
                 // The headless backend has no compositor frame callbacks. Draw
                 // only after the independent settings worker observes the change.
                 // Real Wayland mode never manually redraws after the first frame.
-                if headless && active_theme() == DesktopTheme::Ocean {
+                if headless
+                    && active_theme() == DesktopTheme::Ocean
+                    && active_font_scale() == target_scale
+                {
                     cx.update(|app| {
                         app.update_window(handle.into(), |_, w, app| {
                             w.draw(app).clear(app);
@@ -85,7 +109,11 @@ fn gui(path: PathBuf, publisher: bool, headless: bool) {
                     })
                     .unwrap();
                 }
-                if painted.get() == DesktopTheme::Ocean && active_theme() == DesktopTheme::Ocean {
+                if painted.get() == DesktopTheme::Ocean
+                    && active_theme() == DesktopTheme::Ocean
+                    && painted_scale.get() == target_scale
+                    && (painted_size.get() - 16.25).abs() < 0.001
+                {
                     result.set(true);
                     break;
                 }
@@ -107,7 +135,7 @@ fn gui(path: PathBuf, publisher: bool, headless: bool) {
     });
     assert!(
         passed.get(),
-        "theme must be reflected in an actual window redraw"
+        "shared palette and font scale must be reflected in an actual window redraw"
     );
     println!("PASS");
 }
@@ -176,6 +204,6 @@ fn main() {
     std::fs::remove_dir_all(directory).unwrap();
     result.unwrap();
     println!(
-        "PASS two independent headless GPUI processes repainted from one shared explicit theme choice."
+        "PASS two independent headless GPUI processes repainted from shared explicit palette and UI font-scale choices."
     );
 }

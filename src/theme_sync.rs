@@ -1,7 +1,10 @@
 //! Explicit shared theme persistence and live reload. A dedicated bounded worker
 //! serializes write intents and watches settings; rendering never reads files.
-use crate::{DesktopTheme, active_theme, set_theme};
-use bd_theme::{Theme, settings::ThemeStore};
+use crate::{DesktopTheme, FontScale, active_theme, set_theme, theme::set_font_scale};
+use bd_theme::{
+    Theme,
+    settings::{Appearance, ThemeStore},
+};
 use gpui::{App, AppContext, Global};
 use std::{
     sync::{Arc, Mutex, mpsc},
@@ -11,15 +14,35 @@ use std::{
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct State {
     theme: DesktopTheme,
+    font_scale: FontScale,
     error: Option<String>,
 }
+#[derive(Clone, Copy)]
+enum Intent {
+    Theme(DesktopTheme),
+    FontScale(FontScale),
+}
 struct Broker {
-    send: mpsc::SyncSender<DesktopTheme>,
+    send: mpsc::SyncSender<Intent>,
     state: Arc<Mutex<State>>,
 }
 impl Global for Broker {}
 fn desktop(theme: Theme) -> DesktopTheme {
     DesktopTheme::from_id(theme.name()).unwrap_or_default()
+}
+// Missing/deleted settings do not reset either active field. A new valid
+// explicit value may update one field without disturbing the other.
+fn follow(state: &mut State, observed: Appearance, current: Appearance) {
+    if current.theme != observed.theme
+        && let Some(theme) = current.theme
+    {
+        state.theme = desktop(theme);
+    }
+    if current.font_scale != observed.font_scale
+        && let Some(scale) = current.font_scale
+    {
+        state.font_scale = scale;
+    }
 }
 impl Broker {
     fn new(
@@ -27,64 +50,70 @@ impl Broker {
         fallback: DesktopTheme,
         preview: Option<DesktopTheme>,
     ) -> Option<Self> {
-        let initial = store.read();
-        let mut observed = initial.as_ref().ok().copied().flatten();
+        let initial = store.read_appearance();
+        let mut observed = initial.as_ref().copied().unwrap_or_default();
         let mut read_failed = initial.is_err();
-        let theme = preview.or(observed.map(desktop)).unwrap_or(fallback);
+        let theme = preview.or(observed.theme.map(desktop)).unwrap_or(fallback);
         let state = Arc::new(Mutex::new(State {
             theme,
+            font_scale: observed.font_scale.unwrap_or_default(),
             error: initial
                 .err()
-                .map(|_| "Shared theme settings invalid or unavailable".into()),
+                .map(|_| "Shared appearance settings invalid or unavailable".into()),
         }));
         let view = state.clone();
-        let (send, rx) = mpsc::sync_channel::<DesktopTheme>(8);
+        let (send, rx) = mpsc::sync_channel::<Intent>(8);
         std::thread::Builder::new()
             .name("bd-theme-sync".into())
             .spawn(move || {
                 loop {
                     match rx.recv_timeout(Duration::from_millis(300)) {
-                        Ok(theme) => {
-                            let result = theme
-                                .id()
-                                .parse::<Theme>()
-                                .ok()
-                                .and_then(|t| store.write(t).ok().map(|_| t));
-                            let mut s = view.lock().unwrap();
-                            match result {
-                                Some(t) => {
-                                    observed = Some(t);
+                        Ok(intent) => {
+                            let result = match intent {
+                                Intent::Theme(theme) => theme.id().parse::<Theme>()
+                                    .ok().and_then(|theme| store.write(theme).ok()),
+                                Intent::FontScale(scale) => store.write_font_scale(scale).ok(),
+                            };
+                            if result.is_none() {
+                                view.lock().unwrap().error = Some("Appearance not saved; settings busy or invalid".into());
+                                continue;
+                            }
+                            match store.read_appearance() {
+                                Ok(current) => {
+                                    let mut state = view.lock().unwrap();
+                                    follow(&mut state, observed, current);
+                                    // A deliberate write to an already saved value still
+                                    // applies it to a process-local palette preview.
+                                    match intent {
+                                        Intent::Theme(theme) if current.theme.map(desktop) == Some(theme) => state.theme = theme,
+                                        Intent::FontScale(scale) if current.font_scale == Some(scale) => state.font_scale = scale,
+                                        _ => {}
+                                    }
+                                    observed = current;
                                     read_failed = false;
-                                    s.theme = theme;
-                                    s.error = None;
+                                    state.error = None;
                                 }
-                                None => {
-                                    s.error =
-                                        Some("Theme not saved; settings busy or invalid".into())
+                                Err(_) => {
+                                    read_failed = true;
+                                    view.lock().unwrap().error = Some("Shared appearance settings changed or unavailable after save".into());
                                 }
                             }
                         }
                         Err(mpsc::RecvTimeoutError::Disconnected) => break,
-                        Err(mpsc::RecvTimeoutError::Timeout) => match store.read() {
+                        Err(mpsc::RecvTimeoutError::Timeout) => match store.read_appearance() {
                             Ok(current) => {
-                                // Deletion or an empty file is not an instruction to
-                                // reset the user's active appearance.
                                 if current != observed || read_failed {
-                                    let mut s = view.lock().unwrap();
-                                    if current != observed
-                                        && let Some(t) = current
-                                    {
-                                        s.theme = desktop(t);
-                                    }
+                                    let mut state = view.lock().unwrap();
+                                    follow(&mut state, observed, current);
                                     observed = current;
-                                    s.error = None;
+                                    state.error = None;
                                     read_failed = false;
                                 }
                             }
                             Err(_) => {
                                 read_failed = true;
                                 view.lock().unwrap().error =
-                                    Some("Shared theme settings invalid or unavailable".into());
+                                    Some("Shared appearance settings invalid or unavailable".into());
                             }
                         },
                     }
@@ -109,6 +138,7 @@ pub fn start_theme_sync(cx: &mut App, fallback: DesktopTheme, preview: Option<De
         start_with_store(cx, store, fallback, preview);
     } else {
         set_theme(preview.unwrap_or(fallback));
+        set_font_scale(FontScale::DEFAULT);
     }
 }
 
@@ -125,10 +155,12 @@ pub fn start_with_store(
     }
     let Some(broker) = Broker::new(store, fallback, preview) else {
         set_theme(preview.unwrap_or(fallback));
+        set_font_scale(FontScale::DEFAULT);
         return;
     };
     let mut previous = broker.snapshot();
     set_theme(previous.theme);
+    set_font_scale(previous.font_scale);
     cx.set_global(broker);
     cx.spawn(async move |cx| {
         loop {
@@ -142,6 +174,7 @@ pub fn start_with_store(
                 let current = broker.snapshot();
                 if current != previous {
                     set_theme(current.theme);
+                    set_font_scale(current.font_scale);
                     app.refresh_windows();
                     // A parked native frame loop needs an explicit one-frame
                     // wake even for a window that is already marked dirty.
@@ -165,13 +198,23 @@ pub fn start_with_store(
 /// Submit a deliberate palette selection. It is applied when the atomic write
 /// succeeds; all watching apps repaint. A full queue never replays a choice.
 pub fn choose_shared_theme(cx: &mut App, theme: DesktopTheme) -> bool {
+    submit(cx, Intent::Theme(theme))
+}
+
+/// Submit a deliberate UI font-scale selection. It becomes active after a
+/// confirmed save and repaints all windows watching the shared appearance.
+pub fn choose_shared_font_scale(cx: &mut App, scale: FontScale) -> bool {
+    submit(cx, Intent::FontScale(scale))
+}
+
+fn submit(cx: &mut App, intent: Intent) -> bool {
     let Some(broker) = cx.try_global::<Broker>() else {
         return false;
     };
-    if broker.send.try_send(theme).is_ok() {
+    if broker.send.try_send(intent).is_ok() {
         true
     } else {
-        broker.state.lock().unwrap().error = Some("Theme selection busy; try again".into());
+        broker.state.lock().unwrap().error = Some("Appearance selection busy; try again".into());
         false
     }
 }
@@ -208,12 +251,17 @@ mod tests {
         assert!(!store.path().exists());
         assert_eq!(a.snapshot().theme, DesktopTheme::Vesper);
         assert_eq!(b.snapshot().theme, DesktopTheme::Dawn);
-        a.send.send(DesktopTheme::Ocean).unwrap();
+        a.send.send(Intent::Theme(DesktopTheme::Ocean)).unwrap();
         until(|| b.snapshot().theme == DesktopTheme::Ocean);
+        let large = FontScale::new(125).unwrap();
+        b.send.send(Intent::FontScale(large)).unwrap();
+        until(|| a.snapshot().font_scale == large);
+        assert_eq!(a.snapshot().theme, DesktopTheme::Ocean);
         std::fs::write(store.path(), "{broken").unwrap();
         until(|| b.snapshot().error.is_some());
         assert_eq!(b.snapshot().theme, DesktopTheme::Ocean);
-        b.send.send(DesktopTheme::Forest).unwrap();
+        assert_eq!(b.snapshot().font_scale, large);
+        b.send.send(Intent::Theme(DesktopTheme::Forest)).unwrap();
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(b.snapshot().theme, DesktopTheme::Ocean);
         assert_eq!(std::fs::read_to_string(store.path()).unwrap(), "{broken");
@@ -221,6 +269,11 @@ mod tests {
         until(|| {
             a.snapshot().theme == DesktopTheme::Arctic && b.snapshot().theme == DesktopTheme::Arctic
         });
+        assert_eq!(a.snapshot().font_scale, large);
+        assert_eq!(b.snapshot().font_scale, large);
+        a.send.send(Intent::FontScale(FontScale::DEFAULT)).unwrap();
+        until(|| b.snapshot().font_scale == FontScale::DEFAULT);
+        assert_eq!(b.snapshot().theme, DesktopTheme::Arctic);
         drop(a);
         drop(b);
         std::fs::remove_dir_all(dir).unwrap();

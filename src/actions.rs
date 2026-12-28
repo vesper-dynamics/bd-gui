@@ -48,8 +48,8 @@ pub fn action_button(
             .border_color(color(Role::Border))
             .bg(color(Role::Raised))
             .text_color(color(Role::Disabled))
-            .text_size(TypeScale::BASE)
-            .line_height(px(20.))
+            .text_size(TypeScale::base())
+            .line_height(crate::scale_font(px(20.)))
             .child(label)
     }
 }

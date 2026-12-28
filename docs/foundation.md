@@ -4,7 +4,7 @@ This is the development API checkpoint for Baby Dragon applications and a future
 
 | Contract | Owner | Use |
 | --- | --- | --- |
-| Semantic roles, palette and type tokens | `theme.rs` | Stable lowercase theme IDs, consistent colors and contrast-tested common text pairs. The host owns persistence and redraw. |
+| Semantic roles, palette and type tokens | `theme.rs` | Stable lowercase theme IDs, consistent colors and contrast-tested common text pairs. The broker syncs explicitly persisted typography; scaled text geometry is owned by shared controls, not arbitrary fixed app layout. |
 | Window identity and dimensions | `surface.rs` | Validated logical dimensions, app ID, minimum and frame policy; check negotiated decorations. |
 | Desktop layers | `surface/desktop.rs` | Explicit background, edge panel, passive notification and on-demand launcher requests; only an explicitly reserving panel reserves space. Never exclusive keyboard focus. |
 | Parent-relative popup | `surface/popup.rs` | Native positioning and explicit input grab; open from triggering pointer-down for a menu grab. Handle native failure or render an in-window fallback. |

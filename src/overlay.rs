@@ -36,7 +36,7 @@ pub fn modal_card(title: impl Into<SharedString>, max_width_px: f32) -> Div {
                 .pb_2()
                 .border_b_1()
                 .border_color(color(Role::Border))
-                .text_size(TypeScale::MD)
+                .text_size(TypeScale::md())
                 .text_color(color(Role::Body))
                 .child(title.into()),
         )

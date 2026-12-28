@@ -44,7 +44,7 @@ pub fn titlebar_shell() -> Div {
         .px_2()
         .gap_1()
         .bg(color(Role::Panel))
-        .text_size(TypeScale::BASE)
+        .text_size(TypeScale::base())
         .text_color(color(Role::Muted))
         .border_b_1()
         .border_color(color(Role::Border))
@@ -78,7 +78,7 @@ pub fn pane_header(title: impl Into<SharedString>) -> Div {
         .border_color(color(Role::Border))
         .child(
             div()
-                .text_size(TypeScale::BASE)
+                .text_size(TypeScale::base())
                 .text_color(color(Role::Body))
                 .truncate()
                 .child(title.into()),
@@ -126,13 +126,13 @@ pub fn empty_state(title: impl Into<SharedString>, subtitle: impl Into<SharedStr
                 .gap_3()
                 .child(
                     div()
-                        .text_size(TypeScale::LG)
+                        .text_size(TypeScale::lg())
                         .text_color(color(Role::Body))
                         .child(title.into()),
                 )
                 .child(
                     div()
-                        .text_size(TypeScale::BASE)
+                        .text_size(TypeScale::base())
                         .text_color(color(Role::Muted))
                         .child(subtitle.into()),
                 ),

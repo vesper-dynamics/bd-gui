@@ -8,9 +8,11 @@ RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
 
 if [ "$(uname -s)" = Linux ]; then
     env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --example foundation_check
+    env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --example foundation_check -- 150
     env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --example interaction_check
     env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --example theme_sync_check
     env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --features document --example document_check
+    env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --features document --example document_check -- 150
     env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --features document --example gallery -- --headless
 fi
 cargo run --locked --quiet --example desktop_surface -- --help >/dev/null

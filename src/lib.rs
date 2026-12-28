@@ -18,7 +18,7 @@ pub mod theme;
 pub mod theme_sync;
 
 pub use actions::{ActionAvailability, action_button, keyboard_group};
-pub use bd_theme::Role;
+pub use bd_theme::{Role, settings::FontScale};
 pub use bd_ui::{Choice, Focus, Tree, command, model};
 pub use controls::{
     ButtonVariant, badge, banner, button, button_variant, card, col, kbd, labelled_progress,
@@ -38,9 +38,12 @@ pub use surface::{
 pub use text_field::TextField;
 pub use text_model::{TextBuffer, TextError};
 pub use theme::{
-    DesktopTheme, Palette, TypeScale, active_theme, canvas_bg, color, palette, set_theme,
+    DesktopTheme, Palette, TypeScale, active_font_scale, active_theme, canvas_bg, color, palette,
+    scale_font, set_theme,
 };
-pub use theme_sync::{choose_shared_theme, start_theme_sync, theme_sync_error};
+pub use theme_sync::{
+    choose_shared_font_scale, choose_shared_theme, start_theme_sync, theme_sync_error,
+};
 
 use gpui::{App, Bounds, WindowBounds, WindowOptions, px, size};
 

@@ -50,10 +50,19 @@ on the private headless platform. No Ratatui dependency is enabled by bd-gui.
 
 Call `start_theme_sync(cx, fallback, preview)` once from the application's
 startup; use `choose_shared_theme` for a deliberate palette choice and
-`active_theme()` when painting. A dedicated worker reads at bounded intervals
+`choose_shared_font_scale` for a reviewed UI typography change (80–150%).
+Read `active_theme()` and `active_font_scale()` when painting. Shared controls,
+labels, window/pane chrome, text fields and multiline document painting use
+scaled typography and line geometry. `TypeScale::{xs,sm,base,md,lg,xl}()`
+return the live sizes; the original uppercase constants remain unscaled for
+source compatibility. Apps with explicit pixel labels can opt in with
+`scale_font(px(...))`; arbitrary app-owned dimensions, fixed-pixel labels,
+terminal font sizes and display scaling are not implicitly transformed. A dedicated worker reads at bounded intervals
 and serializes explicit writes, then GPUI invalidates all open windows and
 requests a native frame. Missing/invalid settings never cause a write or reset.
 The optional initial preview is process-local until a new shared setting changes.
-`scripts/check` includes two independent private headless processes; the
+`scripts/check` includes two independent private headless processes that
+repaint after both palette and font-scale changes, plus native input and hit
+geometry checks at 100% and 150%; the
 Baby Dragon integration's `theme-sync-smoke` runs real automatic nested Wayland
 repaints without the user's config.

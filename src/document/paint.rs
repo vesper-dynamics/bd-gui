@@ -28,10 +28,11 @@ pub(super) struct Geometry {
     bounds: Bounds<Pixels>,
     first: usize,
     scroll: Pixels,
+    line_height: Pixels,
 }
 impl Geometry {
     pub(super) fn hit(&self, at: Point<Pixels>) -> Option<usize> {
-        let i = ((at.y - self.bounds.top()) / px(22.0)).max(0.) as usize;
+        let i = ((at.y - self.bounds.top()) / self.line_height).max(0.) as usize;
         let row = self.rows.get(i.min(self.rows.len().saturating_sub(1)))?;
         let x = at.x - self.bounds.left() + self.scroll;
         row.stops
@@ -56,7 +57,7 @@ impl Geometry {
                 let x = self.bounds.left() - self.scroll;
                 Some(Bounds::new(
                     point(x + start.min(end), row.y),
-                    size((start - end).abs().max(px(1.)), px(22.)),
+                    size((start - end).abs().max(px(1.)), self.line_height),
                 ))
             })
             .collect()
@@ -81,7 +82,8 @@ impl gpui::Render for DocumentField {
                 let this = entity.read(cx);
                 let snap = this.session.display();
                 let selection = this.session.selection();
-                let visible = ((bounds.size.height / px(22.)).ceil() as usize).max(1);
+                let line_height = crate::scale_font(px(22.));
+                let visible = ((bounds.size.height / line_height).ceil() as usize).max(1);
                 let caret = snap.position(selection.head).map_or(0, |p| p.0);
                 let mut first = this.first.min(snap.lines().saturating_sub(visible));
                 if this.follow {
@@ -121,7 +123,7 @@ impl gpui::Render for DocumentField {
                     };
                     let line =
                         w.text_system()
-                            .shape_line(display.into(), TypeScale::BASE, &[run], None);
+                            .shape_line(display.into(), TypeScale::base(), &[run], None);
                     let stops = map
                         .into_iter()
                         .map(|(at, index)| (at, line.x_for_index(index)))
@@ -131,7 +133,7 @@ impl gpui::Render for DocumentField {
                         end: start + text.len(),
                         line,
                         stops,
-                        y: bounds.top() + px(22.) * (i - first) as f32,
+                        y: bounds.top() + line_height * (i - first) as f32,
                     };
                     if i == caret {
                         scroll = (row.x(selection.head) - bounds.size.width + px(5.)).max(px(0.));
@@ -143,6 +145,7 @@ impl gpui::Render for DocumentField {
                     bounds,
                     first,
                     scroll,
+                    line_height,
                 }
             },
             move |bounds, g, w, cx| {
@@ -167,7 +170,7 @@ impl gpui::Render for DocumentField {
                 for row in &g.rows {
                     let _ = row.line.paint(
                         point(bounds.left() - g.scroll, row.y),
-                        px(22.),
+                        g.line_height,
                         TextAlign::Left,
                         None,
                         w,
@@ -255,7 +258,12 @@ impl gpui::Render for DocumentField {
             .on_scroll(cx.listener(|this, e: &gpui::ScrollEvent, _, cx| {
                 let lines = match e.delta {
                     ScrollDelta::Lines(p) => p.y,
-                    ScrollDelta::Pixels(p) => f32::from(p.y) / 22.,
+                    ScrollDelta::Pixels(p) => {
+                        p.y / this
+                            .geometry
+                            .as_ref()
+                            .map_or_else(|| crate::scale_font(px(22.)), |g| g.line_height)
+                    }
                 };
                 if lines.is_finite() {
                     this.first = this.first.saturating_add_signed(-lines.round() as isize);

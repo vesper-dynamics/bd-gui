@@ -61,9 +61,22 @@ fn press(window: &mut Window, app: &mut App, key: &'static str) {
 }
 
 fn main() {
+    let percent = std::env::args()
+        .nth(1)
+        .map_or(100, |arg| arg.parse::<u16>().unwrap());
+    let scale = bd_gui::FontScale::new(percent).unwrap();
+    let directory = std::env::temp_dir().join(format!(
+        "bd-gui-scaled-foundation_check-{}",
+        std::process::id()
+    ));
+    std::fs::create_dir(&directory).unwrap();
+    let store = bd_theme::settings::ThemeStore::at(directory.join("settings.json"));
+    store.write_font_scale(scale).unwrap();
     let passed = Rc::new(Cell::new(false));
     let result = passed.clone();
     gpui_platform::headless().run(move |cx: &mut App| {
+        bd_gui::theme_sync::start_with_store(cx, store, bd_gui::DesktopTheme::Vesper, None);
+        assert_eq!(bd_gui::active_font_scale(), scale);
         let activations = Rc::new(Cell::new(0));
         let c = activations.clone();
         let slot = Rc::new(RefCell::new(None));
@@ -101,9 +114,11 @@ fn main() {
                     window.draw(app).clear(app);
                     field.update(app, |f, cx| {
                         assert_eq!(f.marked_text_range(window, cx), Some(1..2));
+                        let bounds = f
+                            .bounds_for_range(1..2, gpui::Bounds::default(), window, cx)
+                            .unwrap();
                         assert!(
-                            f.bounds_for_range(1..2, gpui::Bounds::default(), window, cx)
-                                .is_some()
+                            (f32::from(bounds.size.height) - 22. * scale.factor()).abs() < 0.01
                         );
                         f.replace_text_in_range(None, "かな", window, cx);
                         assert_eq!(f.text(), "aかなc");
@@ -137,6 +152,7 @@ fn main() {
         })
         .detach();
     });
+    std::fs::remove_dir_all(directory).unwrap();
     assert!(passed.get(), "headless foundation check did not finish");
     println!(
         "Headless paint, UTF-16 preedit/commit, keyboard activation and disabled traversal passed."

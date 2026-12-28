@@ -56,8 +56,8 @@ pub fn button_variant(
         .py_1()
         .rounded_md()
         .cursor_pointer()
-        .text_size(TypeScale::BASE)
-        .line_height(px(20.))
+        .text_size(TypeScale::base())
+        .line_height(crate::scale_font(px(20.)))
         .when(variant == ButtonVariant::Primary, |d| {
             d.bg(color(Role::Focus))
                 .text_color(color(Role::Accent))
@@ -95,8 +95,8 @@ pub fn pill(id: &'static str, label: &'static str, selected: bool) -> Stateful<D
         .py(px(3.))
         .rounded_md()
         .cursor_pointer()
-        .text_size(px(12.5))
-        .line_height(px(18.))
+        .text_size(crate::scale_font(px(12.5)))
+        .line_height(crate::scale_font(px(18.)))
         .when(selected, |style| {
             style
                 .bg(color(Role::Focus))
@@ -135,7 +135,7 @@ impl Render for Hint {
             .px_2()
             .py_1()
             .shadow_md()
-            .text_size(TypeScale::SM)
+            .text_size(TypeScale::sm())
             .text_color(color(Role::Body))
             .child(self.0)
     }
@@ -179,7 +179,7 @@ pub fn card() -> Div {
 /// Subtle section label for settings and peripheral groups.
 pub fn section_label(label: impl Into<SharedString>) -> Div {
     div()
-        .text_size(TypeScale::SM)
+        .text_size(TypeScale::sm())
         .text_color(color(Role::Muted))
         .child(label.into())
 }
@@ -191,8 +191,8 @@ pub fn badge(label: impl Into<SharedString>, emphasized: bool) -> Div {
         .px_2()
         .py(px(2.))
         .rounded_md()
-        .text_size(TypeScale::XS)
-        .line_height(px(15.))
+        .text_size(TypeScale::xs())
+        .line_height(crate::scale_font(px(15.)))
         .when(emphasized, |d| {
             d.bg(color(Role::Focus)).text_color(color(Role::Accent))
         })
@@ -210,8 +210,8 @@ pub fn status_badge(label: impl Into<SharedString>, role: Role) -> Div {
         .py(px(2.))
         .rounded_md()
         .bg(color(Role::Raised))
-        .text_size(TypeScale::XS)
-        .line_height(px(15.))
+        .text_size(TypeScale::xs())
+        .line_height(crate::scale_font(px(15.)))
         .text_color(color(role))
         .child(label.into())
 }
@@ -227,7 +227,7 @@ pub fn kbd(shortcut: impl Into<SharedString>) -> Div {
         .border_color(color(Role::Border))
         .bg(canvas_bg())
         .font_family("Noto Sans Mono")
-        .text_size(TypeScale::XS)
+        .text_size(TypeScale::xs())
         .text_color(color(Role::Muted))
         .child(shortcut.into())
 }
@@ -272,7 +272,7 @@ pub fn toggle_row(
         .justify_between()
         .child(
             div()
-                .text_size(TypeScale::BASE)
+                .text_size(TypeScale::base())
                 .text_color(color(Role::Body))
                 .child(text),
         )
@@ -320,14 +320,14 @@ pub fn select_button(
         .justify_between()
         .child(
             div()
-                .text_size(TypeScale::BASE)
+                .text_size(TypeScale::base())
                 .text_color(color(Role::Body))
                 .truncate()
                 .child(value.into()),
         )
         .child(
             div()
-                .text_size(TypeScale::XS)
+                .text_size(TypeScale::xs())
                 .text_color(color(Role::Muted))
                 .child("▾"),
         )
@@ -342,7 +342,7 @@ pub fn banner(message: impl Into<SharedString>, role: Role) -> Div {
         .bg(color(Role::Raised))
         .px_3()
         .py_2()
-        .text_size(TypeScale::SM)
+        .text_size(TypeScale::sm())
         .text_color(color(role))
         .child(message.into())
 }

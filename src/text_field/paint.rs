@@ -41,9 +41,10 @@ impl gpui::Render for TextField {
                     underline: None,
                     strikethrough: None,
                 };
-                let line = window
-                    .text_system()
-                    .shape_line(content, TypeScale::BASE, &[run], None);
+                let line =
+                    window
+                        .text_system()
+                        .shape_line(content, TypeScale::base(), &[run], None);
                 let scroll = (line.x_for_index(field.buffer.caret()) - bounds.size.width + px(4.))
                     .max(px(0.));
                 FieldGeometry {
@@ -110,7 +111,7 @@ impl gpui::Render for TextField {
             },
         )
         .w_full()
-        .h(px(22.));
+        .h(crate::scale_font(px(22.)));
         div()
             .id("text-field")
             .role(gpui::Role::TextInput)
@@ -144,8 +145,8 @@ impl gpui::Render for TextField {
             } else {
                 Role::Border
             }))
-            .text_size(TypeScale::BASE)
-            .line_height(px(22.))
+            .text_size(TypeScale::base())
+            .line_height(crate::scale_font(px(22.)))
             .overflow_hidden()
             .child(field)
     }
