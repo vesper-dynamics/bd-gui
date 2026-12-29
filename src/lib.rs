@@ -28,8 +28,9 @@ pub use controls::{
 };
 pub use icons::{Icon, icon_button, icon_view};
 pub use layout::{
-    activity_rail, divider_h, divider_v, drag_spacer, empty_state, pane_header, panel_widths,
-    resize_grips, splitter_h, splitter_v, titlebar_shell,
+    HEADER_HEIGHT, activity_rail, divider_h, divider_v, drag_spacer, empty_state,
+    header_menu_right, header_window_buttons, pane_header, panel_widths, resize_grips, splitter_h,
+    splitter_v, titlebar_shell,
 };
 pub use overlay::{modal_backdrop, modal_card};
 pub use surface::{

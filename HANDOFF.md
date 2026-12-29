@@ -40,3 +40,9 @@ outlines, danger and keyboard focus remain distinct. Inputs, documents,
 cards and separators use gentler radii/contrast, preserving bounding
 geometry and labels. Strict shared controls, IME and theme checks passed;
 the editor, Files and Control Center mapped in isolated ordinary windows.
+
+Unified 42px header contract: apps place useful actions/tabs in the titlebar
+rather than adding a toolbar. `header_window_buttons` preserves native client
+window controls and delegates close policy to the host; `header_menu_right`
+aligns an app command menu immediately before them. Shared strict checks
+passed. Edit and Files adopt it with actual private nested renders.

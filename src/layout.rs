@@ -43,12 +43,70 @@ pub fn drag_spacer(client_decorations: bool) -> Div {
         })
 }
 
+/// Height of a compact unified app header, in logical pixels.
+pub const HEADER_HEIGHT: f32 = 42.;
+
+/// Standard trailing window actions for a client-decorated unified header.
+/// The host supplies its close policy (for example, an unsaved-document
+/// check); server-decorated windows retain their compositor controls.
+pub fn header_window_buttons(
+    window: &Window,
+    close: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> Div {
+    let client = matches!(
+        window.window_decorations(),
+        gpui::Decorations::Client { .. }
+    );
+    let controls = window.window_controls();
+    let maximized = window.is_maximized();
+    row().flex_none().gap_1().when(client, |d| {
+        d.when(controls.minimize, |d| {
+            d.child(
+                crate::icon_button("win-min", crate::Icon::Minimize, "Minimize", false)
+                    .on_click(|_, w, _| w.minimize_window()),
+            )
+        })
+        .when(controls.maximize, |d| {
+            d.child(
+                crate::icon_button(
+                    "win-max",
+                    if maximized {
+                        crate::Icon::Restore
+                    } else {
+                        crate::Icon::Maximize
+                    },
+                    "Maximize / restore",
+                    false,
+                )
+                .on_click(|_, w, _| w.zoom_window()),
+            )
+        })
+        .child(crate::icon_button("win-close", crate::Icon::Close, "Close", false).on_click(close))
+    })
+}
+
+/// Trailing inset for a menu opened from the last app action before the
+/// window controls. Keeps it aligned with its originating button rather
+/// than the window close action.
+pub fn header_menu_right(window: &Window) -> gpui::Pixels {
+    if !matches!(
+        window.window_decorations(),
+        gpui::Decorations::Client { .. }
+    ) {
+        return px(8.);
+    }
+    let controls = window.window_controls();
+    let count = 1 + usize::from(controls.minimize) + usize::from(controls.maximize);
+    // 30px icon actions, 4px gap, 8px header inset.
+    px(8. + 34. * count as f32)
+}
+
 /// Standard 42px top titlebar shell with panel surface and bottom hairline border.
 pub fn titlebar_shell() -> Div {
     row()
         .flex_none()
         .w_full()
-        .h(px(42.))
+        .h(px(HEADER_HEIGHT))
         .px_2()
         .gap_1()
         .bg(color(Role::Panel))

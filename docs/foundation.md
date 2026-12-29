@@ -117,3 +117,12 @@ than text and focus rings. Reveal secondary commands from the originating
 control rather than displaying every feature or permanently advertising
 keyboard shortcuts. Keep the accessible label, keyboard route and explicit
 review for destructive operations.
+
+### Unified app header
+Use the 42 logical-pixel titlebar as the application action surface where
+space permits. Keep an actual drag spacer (and drag-capable app identity),
+not a draggable container swallowing actions. Keep the shared client window
+controls at the trailing edge, and align menus with the originating action
+rather than the close button. Put tabs in the same header if they fit; scroll
+a bounded tab strip and keep usable drag space. On narrow windows, provide
+a deliberate responsive fallback rather than clipping essential controls.
