@@ -1,5 +1,17 @@
 # bd-gui · 0.5.0-dev
 
+## 2026-12-29 · Shared accessibility and composition
+
+Keyboard focus/activation, disabled and toggled semantics, grapheme-aware
+native preedit/cancellation and bounded accessible single-line/multiline text
+are verified. Fifteen model tests and the full shared foundation check pass.
+`./scripts/accessibility-smoke` uses a fresh private nested compositor and
+AT-SPI bus; an independent assistive client read real Unicode and multiline
+text, set both carets, observed disabled semantics and invoked an accessible
+action. AccessKit is the same already-locked transitive version, now direct.
+Orca speech, physical Fcitx/IBus candidate interaction, mixed-direction text
+geometry and every application's complete semantics remain unverified.
+
 ## 2026-12-26 · Foundation checkpoint
 
 The [named foundation contracts](docs/foundation.md) now cover validated ordinary app windows, Linux Wayland layers and parent-anchored popups, explicit action binding and keyboard traversal, a bounded grapheme-aware native single-line field, stable palette IDs and contrast checks. The only new direct dependency is Unicode segmentation already locked transitively. No compositor or session install.
