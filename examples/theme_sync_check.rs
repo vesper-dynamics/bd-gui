@@ -4,7 +4,10 @@ use bd_gui::{
     AppWindowSpec, DesktopTheme, FontScale, TypeScale, active_font_scale, active_theme,
     choose_shared_font_scale, choose_shared_theme, theme_sync::start_with_store,
 };
-use bd_theme::{Theme, settings::ThemeStore};
+use bd_theme::{
+    Theme,
+    settings::{ThemeStore, Wallpaper},
+};
 use gpui::{App, AppContext, Context, Window, div, prelude::*};
 use std::{
     cell::Cell,
@@ -37,7 +40,7 @@ impl gpui::Render for Sample {
             ))
     }
 }
-fn gui(path: PathBuf, publisher: bool, headless: bool) {
+fn gui(path: PathBuf, publisher: bool, headless: bool, bundle: bool) {
     let passed = Rc::new(Cell::new(false));
     let result = passed.clone();
     let application = if headless {
@@ -46,7 +49,8 @@ fn gui(path: PathBuf, publisher: bool, headless: bool) {
         bd_gui::application()
     };
     application.run(move |app: &mut App| {
-        start_with_store(app, ThemeStore::at(path), DesktopTheme::Vesper, None);
+        let store = ThemeStore::at(path);
+        start_with_store(app, store.clone(), DesktopTheme::Vesper, None);
         let painted = Rc::new(Cell::new(DesktopTheme::Matrix));
         let marker = painted.clone();
         let painted_scale = Rc::new(Cell::new(FontScale::DEFAULT));
@@ -87,8 +91,24 @@ fn gui(path: PathBuf, publisher: bool, headless: bool) {
             println!("READY");
             std::io::stdout().flush().unwrap();
             if publisher {
-                assert!(cx.update(|app| choose_shared_theme(app, DesktopTheme::Ocean)));
-                assert!(cx.update(|app| choose_shared_font_scale(app, target_scale)));
+                if bundle {
+                    // Simulate the reviewed Control Center commit on this disposable
+                    // store. Both windows must repaint on the same atomic bundle.
+                    let expected = store.read_snapshot().unwrap();
+                    store
+                        .write_bundle(
+                            &expected,
+                            Theme::Ocean,
+                            target_scale,
+                            &Wallpaper::Default,
+                            "hicolor",
+                        )
+                        .unwrap();
+                    assert_eq!(store.read_icon_theme().unwrap().as_deref(), Some("hicolor"));
+                } else {
+                    assert!(cx.update(|app| choose_shared_theme(app, DesktopTheme::Ocean)));
+                    assert!(cx.update(|app| choose_shared_font_scale(app, target_scale)));
+                }
             }
             let deadline = Instant::now() + Duration::from_secs(6);
             loop {
@@ -146,6 +166,7 @@ fn main() {
             PathBuf::from(&args[1]),
             args[0].ends_with("publish"),
             !args[0].starts_with("wayland-"),
+            args[0].contains("bundle-publish"),
         );
         return;
     }
