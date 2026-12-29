@@ -20,6 +20,7 @@ description = "Shared GPUI presentation for Baby Dragon"
 [dependencies]
 gpui.workspace = true
 gpui_platform.workspace = true
+accesskit = "=0.24.1"
 bd-theme.workspace = true
 bd-ui.workspace = true
 bd-editor = { workspace = true, optional = true }
@@ -38,4 +39,8 @@ document = ["dep:bd-editor", "dep:unicode-width"]
 
 [[example]]
 name = "document_check"
+required-features = ["document"]
+
+[[example]]
+name = "accessibility_check"
 required-features = ["document"]

@@ -11,6 +11,8 @@ pub enum TextError {
     Multiline,
     /// The requested content exceeds the declared byte limit.
     TooLong,
+    /// A native surrounding replacement conflicts with an active preedit.
+    CompositionConflict,
 }
 
 /// A bounded text field. The host owns persistence and any submitted action.
@@ -177,7 +179,7 @@ impl TextBuffer {
     /// Replace an explicit native range, the marked text, or the current selection.
     /// A commit replaces the current preedit rather than duplicating it.
     pub fn replace(&mut self, native: Option<Range<usize>>, text: &str) -> Result<(), TextError> {
-        let range = self.target(native);
+        let range = self.target(native)?;
         self.validate(&range, text)?;
         self.text.replace_range(range.clone(), text);
         let end = self.snap(range.start + text.len(), true);
@@ -195,7 +197,13 @@ impl TextBuffer {
         text: &str,
         selection: Option<Range<usize>>,
     ) -> Result<(), TextError> {
-        let range = self.target(native);
+        // An empty preedit is cancellation, not an implicit deletion of the
+        // original selection. This matches the multiline document session.
+        if text.is_empty() {
+            self.cancel_mark();
+            return Ok(());
+        }
+        let range = self.target(native)?;
         self.validate(&range, text)?;
         let before = self.preedit.take().unwrap_or_else(|| Preedit {
             original: self.text.clone(),
@@ -209,8 +217,14 @@ impl TextBuffer {
             let n = text.encode_utf16().count();
             n..n
         });
-        self.anchor = mark.start + utf16_byte(text, relative.start, false);
-        self.caret = mark.start + utf16_byte(text, relative.end.max(relative.start), true);
+        let end = utf16_byte(text, relative.end.max(relative.start), true);
+        let start = if relative.is_empty() {
+            end
+        } else {
+            utf16_byte(text, relative.start, false)
+        };
+        self.anchor = mark.start + start;
+        self.caret = mark.start + end;
         self.preedit = Some(Preedit {
             marked: mark,
             ..before
@@ -233,11 +247,17 @@ impl TextBuffer {
         }
     }
 
-    fn target(&self, native: Option<Range<usize>>) -> Range<usize> {
-        native
-            .map(|range| self.from_utf16(range))
-            .or_else(|| self.marked())
-            .unwrap_or_else(|| self.selection())
+    fn target(&self, native: Option<Range<usize>>) -> Result<Range<usize>, TextError> {
+        let requested = native.map(|range| self.from_utf16(range));
+        if let Some(marked) = self.marked() {
+            // An unrelated explicit range could commit unrelated preedit
+            // bytes accidentally. Fail closed like bd-editor's native session.
+            if requested.as_ref().is_some_and(|range| *range != marked) {
+                return Err(TextError::CompositionConflict);
+            }
+            return Ok(marked);
+        }
+        Ok(requested.unwrap_or_else(|| self.selection()))
     }
 
     fn validate(&self, range: &Range<usize>, text: &str) -> Result<(), TextError> {
@@ -323,6 +343,26 @@ mod tests {
         field.replace(None, "かな").unwrap();
         assert_eq!(field.committed(), "aかなc");
         assert!(field.marked().is_none());
+    }
+
+    #[test]
+    fn preedit_replacement_is_explicit_and_empty_mark_cancels() {
+        let mut field = TextBuffer::new("abc", 32).unwrap();
+        field.select(1, 2);
+        field.mark(None, "😀", Some(1..1)).unwrap();
+        assert_eq!(field.marked(), Some(1..5));
+        assert_eq!(field.selection(), 5..5);
+        assert_eq!(
+            field.replace(Some(0..1), "X"),
+            Err(TextError::CompositionConflict)
+        );
+        assert_eq!(field.committed(), "abc");
+        field.mark(None, "", None).unwrap();
+        assert_eq!(field.selection(), 1..2);
+        assert_eq!(field.display(), "abc");
+        field.mark(None, "かな", None).unwrap();
+        field.replace(None, "仮名").unwrap();
+        assert_eq!(field.committed(), "a仮名c");
     }
 
     #[test]

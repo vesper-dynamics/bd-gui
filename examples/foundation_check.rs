@@ -2,6 +2,7 @@
 //! desktop, clipboard, input device, GPU or user files are used.
 use bd_gui::{
     ActionAvailability, AppWindowSpec, ButtonVariant, TextField, action_button, keyboard_group,
+    list_row, pill, select_button, toggle_row, tool,
 };
 use gpui::{
     App, AppContext, Context, Entity, EntityInputHandler, Focusable, KeyDownEvent, KeyUpEvent,
@@ -22,6 +23,11 @@ impl gpui::Render for Fixture {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let ready = self.activations.clone();
         let disabled = self.activations.clone();
+        let toggle = self.activations.clone();
+        let select = self.activations.clone();
+        let row = self.activations.clone();
+        let toolbar = self.activations.clone();
+        let pill_action = self.activations.clone();
         keyboard_group(div())
             .size_full()
             .flex()
@@ -37,6 +43,27 @@ impl gpui::Render for Fixture {
                 ActionAvailability::Ready,
                 move |_, _, _| ready.set(ready.get() + 1),
             ))
+            .child(
+                toggle_row("toggle", "Fixture switch", false)
+                    .on_click(move |_, _, _| toggle.set(toggle.get() + 1)),
+            )
+            .child(
+                select_button("select", "Fixture selector", "One")
+                    .on_click(move |_, _, _| select.set(select.get() + 1)),
+            )
+            .child(
+                list_row("list", false)
+                    .child("Fixture row")
+                    .on_click(move |_, _, _| row.set(row.get() + 1)),
+            )
+            .child(
+                tool("tool", "Fixture toolbar", false, div().child("+"))
+                    .on_click(move |_, _, _| toolbar.set(toolbar.get() + 1)),
+            )
+            .child(
+                pill("pill", "Fixture pill", false)
+                    .on_click(move |_, _, _| pill_action.set(pill_action.get() + 1)),
+            )
             .child(action_button(
                 "disabled",
                 "Disabled",
@@ -112,6 +139,10 @@ fn main() {
                         assert_eq!(f.text(), "abc");
                     });
                     window.draw(app).clear(app);
+                    press(window, app, "tab");
+                    press(window, app, "enter");
+                    assert!(focus.is_focused(window));
+                    assert_eq!(activations.get(), 0);
                     field.update(app, |f, cx| {
                         assert_eq!(f.marked_text_range(window, cx), Some(1..2));
                         let bounds = f
@@ -140,6 +171,13 @@ fn main() {
                     press(window, app, "enter");
                     window.draw(app).clear(app);
                     assert_eq!(activations.get(), 1);
+                    for expected in 2..=6 {
+                        press(window, app, "tab");
+                        window.draw(app).clear(app);
+                        press(window, app, "space");
+                        window.draw(app).clear(app);
+                        assert_eq!(activations.get(), expected);
+                    }
                     press(window, app, "tab");
                     window.draw(app).clear(app);
                     assert!(focus.is_focused(window));

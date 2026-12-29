@@ -25,8 +25,6 @@ pub fn action_button(
         button_variant(id, label, variant)
             .border_1()
             .border_color(color(Role::Border))
-            .tab_index(0)
-            .focus_visible(|style| style.border_color(color(Role::Accent)))
             .on_click(on_activate)
     } else {
         let suffix = match availability {
@@ -38,7 +36,14 @@ pub fn action_button(
         div()
             .id(id)
             .role(gpui::Role::Button)
-            .aria_label(format!("{label} ({suffix})"))
+            .aria_label(label.clone())
+            .aria_description(suffix)
+            .a11y_synthetic_children(move |builder| {
+                builder.parent_node().set_disabled();
+                if availability == ActionAvailability::Busy {
+                    builder.parent_node().set_busy();
+                }
+            })
             .cursor(CursorStyle::Arrow)
             .flex_none()
             .px_3()
@@ -62,6 +67,7 @@ pub fn keyboard_group<T: InteractiveElement>(root: T) -> T {
         let keys = &event.keystroke;
         let m = &keys.modifiers;
         if keys.key == "tab"
+            && !event.prefer_character_input
             && !(m.control || m.alt || m.platform || m.function)
             && !window.default_prevented()
         {

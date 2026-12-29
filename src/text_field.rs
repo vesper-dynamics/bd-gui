@@ -20,6 +20,7 @@ pub struct TextField {
     error: Option<TextError>,
     dragging: bool,
     blur: Option<gpui::Subscription>,
+    a11y_map: crate::a11y_text::SharedMap,
 }
 
 struct FieldGeometry {
@@ -47,6 +48,7 @@ impl TextField {
             error: None,
             dragging: false,
             blur: None,
+            a11y_map: crate::a11y_text::map(),
         })
     }
 
@@ -99,11 +101,23 @@ impl TextField {
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = &event.keystroke;
         let m = &key.modifiers;
+        // AltGr and platform-composed character input are native text events,
+        // never Ctrl/Alt shortcuts.
+        if event.prefer_character_input {
+            return;
+        }
         if self.buffer.marked().is_some() {
             if key.key == "escape" {
                 self.buffer.cancel_mark();
                 self.changed(Ok(()), window, cx);
                 window.prevent_default();
+                cx.stop_propagation();
+            } else if matches!(
+                key.key.as_str(),
+                "tab" | "enter" | "up" | "down" | "left" | "right"
+            ) {
+                // Keep candidate navigation/confirmation out of host tab or
+                // action handlers. Do not prevent the native IME's processing.
                 cx.stop_propagation();
             }
             return;
@@ -169,7 +183,10 @@ impl TextField {
     fn clicked(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.focus.focus(window, cx);
         if self.buffer.marked().is_some() {
-            self.buffer.commit_mark();
+            self.buffer.cancel_mark();
+            self.dragging = false;
+            self.changed(Ok(()), window, cx);
+            return; // previous shaped geometry no longer describes the text
         }
         if let Some(at) = self.index_at(event.position) {
             if event.modifiers.shift {

@@ -59,3 +59,38 @@ Typed local drag payloads include source identity and a view revision. Dropping
 yields a proposal to validate; stale/self drops are rejected by the shared
 model. The gallery offers a keyboard alternative. External file drops and
 physical pointer sequences require separate validation.
+
+### Keyboard navigation and assistive technology
+
+Shared buttons, pills, icon tools, selectors, switches and list rows have
+keyboard focus stops and visible focus indication; attach the normal
+`on_click` or action callback and place the controls in a `keyboard_group`.
+Tab/Shift+Tab move through the rendered controls, Enter/Space invoke their
+actions; disabled actions are not activatable or in the tab order. Dialogs
+expose their accessible title and modal semantics. Virtualized lists still
+need host navigation to reveal offscreen items.
+
+The single-line and multiline controls expose real AccessKit text runs to the
+Linux AT-SPI bridge, including Unicode text, current selection and caret
+actions. Visible shaped geometry is supplied where reliable. For documents
+larger than 64 KiB or 1024 lines, the accessible text is a bounded excerpt
+around the caret; a description indicates this limit. This is not yet a
+complete large-document screen-reader navigation engine. An unsupported
+mixed-direction geometry calculation is omitted rather than misreported.
+A direct AccessKit dependency uses exactly GPUI's existing version.
+
+Native composition keeps committed text unchanged until commit, restores
+selection on cancellation, rejects unrelated replacement ranges, and avoids
+stealing candidate navigation or AltGr/preferred-character input. The
+headless checks exercise application input-handler callbacks; these do not
+substitute for a physical IBus/Fcitx/CJK candidate-window test.
+
+Optional Linux integration smoke: `./scripts/accessibility-smoke` (requires
+a built sibling compositor, KWin virtual backend, unprivileged user
+namespaces, D-Bus, AT-SPI registry and Python dbus bindings). It explicitly
+creates private mount, network and PID namespaces, a private /tmp and
+session bus. It verifies the actual screen-reader protocol exposes Unicode
+single-line/multiline text, caret changes and working accessible button
+activation. It does not run Orca, install services or test the host desktop.
+The shared UI foundation enables screen-reader support but does not claim
+all application-specific widgets are accessible.

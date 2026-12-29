@@ -51,6 +51,8 @@ pub fn button_variant(
         .id(id)
         .role(gpui::Role::Button)
         .aria_label(aria)
+        .tab_index(0)
+        .focus_visible(|d| d.border_1().border_color(color(Role::Accent)))
         .flex_none()
         .px_3()
         .py_1()
@@ -90,6 +92,8 @@ pub fn pill(id: &'static str, label: &'static str, selected: bool) -> Stateful<D
         .role(gpui::Role::Button)
         .aria_label(label)
         .aria_selected(selected)
+        .tab_index(0)
+        .focus_visible(|d| d.border_1().border_color(color(Role::Accent)))
         .flex_none()
         .px_3()
         .py(px(3.))
@@ -153,6 +157,8 @@ pub fn tool(
         .role(gpui::Role::Button)
         .aria_label(hint)
         .aria_selected(selected)
+        .tab_index(0)
+        .focus_visible(|d| d.border_1().border_color(color(Role::Accent)))
         .tooltip(move |_, cx| cx.new(|_| Hint(hint)).into())
         .flex_none()
         .flex()
@@ -238,6 +244,8 @@ pub fn list_row(id: impl Into<gpui::ElementId>, selected: bool) -> Stateful<Div>
         .id(id)
         .role(gpui::Role::Button)
         .aria_selected(selected)
+        .tab_index(0)
+        .focus_visible(|d| d.border_1().border_color(color(Role::Accent)))
         .cursor_pointer()
         .rounded_md()
         .px_2()
@@ -259,9 +267,15 @@ pub fn toggle_row(
     let text: SharedString = label.into();
     div()
         .id(id)
-        .role(gpui::Role::Button)
+        .role(gpui::Role::Switch)
         .aria_label(text.clone())
-        .aria_selected(enabled)
+        .aria_toggled(if enabled {
+            gpui::Toggled::True
+        } else {
+            gpui::Toggled::False
+        })
+        .tab_index(0)
+        .focus_visible(|d| d.border_1().border_color(color(Role::Accent)))
         .cursor_pointer()
         .rounded_lg()
         .px_2()
@@ -303,10 +317,14 @@ pub fn select_button(
     label: &'static str,
     value: impl Into<SharedString>,
 ) -> Stateful<Div> {
+    let value: SharedString = value.into();
     div()
         .id(id)
         .role(gpui::Role::Button)
         .aria_label(format!("Change {label}"))
+        .aria_value(value.clone())
+        .tab_index(0)
+        .focus_visible(|d| d.border_color(color(Role::Accent)))
         .cursor_pointer()
         .rounded_lg()
         .border_1()
@@ -323,7 +341,7 @@ pub fn select_button(
                 .text_size(TypeScale::base())
                 .text_color(color(Role::Body))
                 .truncate()
-                .child(value.into()),
+                .child(value),
         )
         .child(
             div()

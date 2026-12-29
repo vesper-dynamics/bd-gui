@@ -17,6 +17,7 @@ pub struct DocumentField {
     geometry: Option<paint::Geometry>,
     error: Option<Error>,
     blur: Option<gpui::Subscription>,
+    a11y_map: crate::a11y_text::SharedMap,
 }
 impl DocumentField {
     /// Open a bounded text snapshot with a native focus target.
@@ -36,6 +37,7 @@ impl DocumentField {
             geometry: None,
             error: None,
             blur: None,
+            a11y_map: crate::a11y_text::map(),
         })
     }
     /// Immutable committed snapshot; the host explicitly saves it if requested.
@@ -61,11 +63,23 @@ impl DocumentField {
     fn key_down(&mut self, event: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
         let key = &event.keystroke;
         let m = &key.modifiers;
+        // AltGr and platform-composed character input are native text events,
+        // never Ctrl/Alt shortcuts.
+        if event.prefer_character_input {
+            return;
+        }
         if self.session.marked().is_some() {
             if key.key == "escape" {
                 self.session.cancel_mark();
                 self.changed(Ok(()), w, cx);
                 w.prevent_default();
+                cx.stop_propagation();
+            } else if matches!(
+                key.key.as_str(),
+                "tab" | "enter" | "up" | "down" | "left" | "right"
+            ) {
+                // Keep candidate navigation/confirmation out of host tab or
+                // action handlers. Do not prevent the native IME's processing.
                 cx.stop_propagation();
             }
             return;

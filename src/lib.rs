@@ -1,6 +1,7 @@
 //! Shared GPUI desktop component, layout, icon, and theming system for Baby Dragon.
 #![deny(missing_docs)]
 
+mod a11y_text;
 pub mod actions;
 pub mod controls;
 #[cfg(feature = "document")]

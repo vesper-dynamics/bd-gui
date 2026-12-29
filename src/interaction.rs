@@ -74,16 +74,27 @@ impl ModalScope {
         content: impl IntoElement,
         on_cancel: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
     ) -> Div {
-        keyboard_group(div().size_full())
-            .track_focus(&self.focus)
-            .on_key_down(move |event, window, cx| {
-                if event.keystroke.key == "escape" && !window.default_prevented() {
-                    window.prevent_default();
-                    cx.stop_propagation();
-                    on_cancel(event, window, cx);
-                }
-            })
-            .child(modal_backdrop().child(modal_card(title, width).child(content)))
+        let title: SharedString = title.into();
+        keyboard_group(div().size_full()).child(
+            div()
+                .id("modal-scope")
+                .role(gpui::Role::Dialog)
+                .aria_label(title.clone())
+                .a11y_synthetic_children(|builder| builder.parent_node().set_modal())
+                .size_full()
+                .track_focus(&self.focus)
+                .on_key_down(move |event, window, cx| {
+                    if event.keystroke.key == "escape"
+                        && !event.prefer_character_input
+                        && !window.default_prevented()
+                    {
+                        window.prevent_default();
+                        cx.stop_propagation();
+                        on_cancel(event, window, cx);
+                    }
+                })
+                .child(modal_backdrop().child(modal_card(title, width).child(content))),
+        )
     }
 }
 
@@ -104,6 +115,10 @@ pub fn command_menu<A: Copy + Eq + 'static>(
                 .id(("command-menu", index))
                 .role(gpui::Role::Button)
                 .aria_label(entry.label)
+                .aria_description(entry.description)
+                .when(!ready, |d| {
+                    d.a11y_synthetic_children(|builder| builder.parent_node().set_disabled())
+                })
                 .px_3()
                 .py_2()
                 .rounded_md()
@@ -155,7 +170,7 @@ pub fn selectable_row(
         .aria_label(label.clone())
         .aria_selected(selected)
         .tab_index(0)
-        .h(px(28.))
+        .h(crate::scale_font(px(28.)))
         .px_2()
         .flex()
         .items_center()

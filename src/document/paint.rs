@@ -1,13 +1,15 @@
 //! Shape only visible logical lines. Byte-to-pixel stops drive native range
 //! geometry and pointer selection; the editor model retains all text.
 use super::DocumentField;
-use crate::{Role, TypeScale, color};
-use bd_editor::document::Selection;
+use crate::{Role, TypeScale, a11y_text, color};
+use accesskit::{ActionData, Rect};
+use bd_editor::document::{Selection, Snapshot};
 use gpui::{
     Bounds, Context, CursorStyle, ElementInputHandler, MouseButton, Pixels, Point, ScrollDelta,
     ShapedLine, TextAlign, TextRun, Window, canvas, div, fill, point, prelude::*, px, size,
 };
 use std::ops::Range;
+use std::{cell::RefCell, rc::Rc};
 use unicode_segmentation::UnicodeSegmentation;
 
 struct Row {
@@ -64,6 +66,40 @@ impl Geometry {
     }
 }
 
+// Accessibility text is bounded around the caret for very large documents.
+// Typical notes/documents expose all logical lines, not just the viewport.
+fn excerpt(snapshot: &Snapshot, head: usize) -> (usize, String, bool) {
+    if snapshot.bytes() <= a11y_text::EXCERPT_BYTES && snapshot.lines() <= a11y_text::EXCERPT_LINES
+    {
+        return (
+            0,
+            snapshot.read(0..snapshot.bytes()).unwrap_or_default(),
+            false,
+        );
+    }
+    let (line, _) = snapshot.position(head).unwrap_or((0, 0));
+    let first = line.saturating_sub(256);
+    let last = first
+        .saturating_add(a11y_text::EXCERPT_LINES - 1)
+        .min(snapshot.lines());
+    let mut start = snapshot
+        .offset(first)
+        .unwrap_or(0)
+        .max(head.saturating_sub(a11y_text::EXCERPT_BYTES / 2));
+    let mut end = snapshot
+        .offset(last)
+        .unwrap_or(snapshot.bytes())
+        .min(start.saturating_add(a11y_text::EXCERPT_BYTES));
+    // Clamp to scalar boundaries without copying an arbitrarily long row.
+    while start < end && snapshot.position(start).is_none() {
+        start += 1;
+    }
+    while end > start && snapshot.position(end).is_none() {
+        end -= 1;
+    }
+    (start, snapshot.read(start..end).unwrap_or_default(), true)
+}
+
 impl gpui::Render for DocumentField {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.blur.is_none() {
@@ -77,6 +113,19 @@ impl gpui::Render for DocumentField {
         }
         let entity = cx.entity();
         let paint = entity.clone();
+        let selection_entity = entity.clone();
+        let map = self.a11y_map.clone();
+        let selection = self.session.selection();
+        let (start, accessible_text, clipped) = if w.is_a11y_active() {
+            excerpt(&self.session.display(), selection.head)
+        } else {
+            (0, String::new(), false)
+        };
+        let specs = Rc::new(RefCell::new(a11y_text::lines(
+            start,
+            accessible_text.clone(),
+        )));
+        let measured = specs.clone();
         let view = canvas(
             move |bounds, w, cx| {
                 let this = entity.read(cx);
@@ -140,6 +189,31 @@ impl gpui::Render for DocumentField {
                     }
                     rows.push(row);
                 }
+                if w.is_a11y_active() {
+                    let factor = w.scale_factor();
+                    for spec in measured.borrow_mut().iter_mut() {
+                        let end = spec.start + spec.text.trim_end_matches('\n').len();
+                        if let Some(row) = rows.iter().find(|row| {
+                            spec.start >= row.start && spec.start <= row.end && end <= row.end
+                        }) {
+                            let xs = a11y_text::boundaries(&spec.text)
+                                .into_iter()
+                                .map(|i| f32::from(row.x((spec.start + i).min(row.end))) * factor)
+                                .collect::<Vec<_>>();
+                            let min = xs.iter().copied().fold(f32::INFINITY, f32::min);
+                            let max = xs.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+                            let x = f32::from(bounds.left() - scroll) * factor;
+                            let y = f32::from(row.y) * factor;
+                            spec.bounds = Some(Rect {
+                                x0: f64::from(x + min),
+                                x1: f64::from(x + max),
+                                y0: f64::from(y),
+                                y1: f64::from(y + f32::from(line_height) * factor),
+                            });
+                            spec.advances = Some(xs);
+                        }
+                    }
+                }
                 Geometry {
                     rows,
                     bounds,
@@ -197,8 +271,23 @@ impl gpui::Render for DocumentField {
         .size_full();
         div()
             .id("document-field")
-            .role(gpui::Role::TextInput)
+            .role(gpui::Role::MultilineTextInput)
             .aria_label(self.label.clone())
+            .aria_value(accessible_text)
+            .aria_description(if clipped {"Bounded document excerpt around the caret. Move using keyboard navigation to explore further text."} else {"Editable multiline document"})
+            .a11y_synthetic_children(move |builder|a11y_text::publish(builder,&map,std::mem::take(&mut *specs.borrow_mut()),selection.anchor,selection.head))
+            .on_a11y_action(gpui::AccessibleAction::SetTextSelection,move |data,w,app|{
+                if let Some(ActionData::SetTextSelection(selection))=data {
+                    selection_entity.update(app,|field,cx|{
+                        let snapshot=field.session.display();
+                        let offsets=field.a11y_map.borrow().resolve(selection,|range|snapshot.read(range));
+                        if let Some((anchor,head))=offsets{
+                            field.session.select(Selection{anchor,head});
+                            field.moved(w,cx);
+                        }
+                    });
+                }
+            })
             .track_focus(&self.focus)
             .tab_index(0)
             .cursor(CursorStyle::IBeam)

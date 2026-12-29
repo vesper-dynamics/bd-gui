@@ -1,0 +1,15 @@
+#!/bin/bash
+# Private Wayland + AT-SPI test. Never use the current desktop session.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export BD_COMPOSITOR_BIN="$(realpath "${BD_COMPOSITOR_BIN:-../bd-compositor/target/debug/bd-compositor}")"
+cargo build --locked --features document --example accessibility_check
+export BD_FIXTURE_BIN="$(realpath "${CARGO_TARGET_DIR:-target}/debug/examples/accessibility_check")"
+[[ -x "$BD_COMPOSITOR_BIN" && -x "$BD_FIXTURE_BIN" ]]
+timeout 60 unshare --user --map-root-user --mount --net --pid --fork --kill-child --propagation private bash -c '
+    set -euo pipefail
+    mount -t tmpfs -o mode=1777,size=256M tmpfs /tmp
+    mkdir -m1777 /tmp/.X11-unix
+    mkdir -m700 /tmp/runtime /tmp/home /tmp/config /tmp/cache /tmp/data
+    env -i PATH=/usr/bin:/bin HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/runtime XDG_CONFIG_HOME=/tmp/config XDG_CACHE_HOME=/tmp/cache XDG_DATA_HOME=/tmp/data DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/nonexistent-system-bus BD_COMPOSITOR_BIN="$BD_COMPOSITOR_BIN" BD_FIXTURE_BIN="$BD_FIXTURE_BIN" dbus-run-session -- bash scripts/accessibility-runtime
+'

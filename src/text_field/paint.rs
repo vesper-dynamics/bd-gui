@@ -1,10 +1,12 @@
 //! Shape and paint one clipped line; cache geometry for pointer and IME queries.
 use super::{FieldGeometry, TextField};
-use crate::{Role, TypeScale, color};
+use crate::{Role, TypeScale, a11y_text, color};
+use accesskit::{ActionData, Rect};
 use gpui::{
     Bounds, Context, CursorStyle, ElementInputHandler, MouseButton, SharedString, TextAlign,
     TextRun, Window, canvas, div, fill, point, prelude::*, px, size,
 };
+use std::{cell::RefCell, rc::Rc};
 
 impl gpui::Render for TextField {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -19,6 +21,16 @@ impl gpui::Render for TextField {
         }
         let entity = cx.entity();
         let paint = entity.clone();
+        let selection_entity = entity.clone();
+        let value_entity = entity.clone();
+        let a11y_map = self.a11y_map.clone();
+        let anchor = self.buffer.anchor();
+        let caret = self.buffer.caret();
+        let spec = Rc::new(RefCell::new(a11y_text::RunSpec::new(
+            0,
+            self.buffer.display().to_owned(),
+        )));
+        let measured = spec.clone();
         let field = canvas(
             move |bounds, window, cx| {
                 let field = entity.read(cx);
@@ -47,6 +59,29 @@ impl gpui::Render for TextField {
                         .shape_line(content, TypeScale::base(), &[run], None);
                 let scroll = (line.x_for_index(field.buffer.caret()) - bounds.size.width + px(4.))
                     .max(px(0.));
+                if window.is_a11y_active() {
+                    let factor = window.scale_factor();
+                    let x = f32::from(bounds.left() - scroll) * factor;
+                    let y = f32::from(bounds.top()) * factor;
+                    let mut spec = measured.borrow_mut();
+                    let advances = a11y_text::boundaries(&text)
+                        .into_iter()
+                        .map(|i| f32::from(line.x_for_index(i)) * factor)
+                        .collect::<Vec<_>>();
+                    spec.bounds = Some(Rect {
+                        x0: f64::from(x),
+                        y0: f64::from(y),
+                        x1: f64::from(
+                            x + if text.is_empty() {
+                                0.
+                            } else {
+                                f32::from(line.width) * factor
+                            },
+                        ),
+                        y1: f64::from(y + f32::from(bounds.size.height) * factor),
+                    });
+                    spec.advances = Some(advances);
+                }
                 FieldGeometry {
                     line,
                     text,
@@ -118,6 +153,47 @@ impl gpui::Render for TextField {
             .aria_label(self.label.clone())
             .aria_value(self.buffer.display().to_owned())
             .aria_placeholder(self.placeholder.clone())
+            .aria_description(match self.error {
+                Some(crate::TextError::Multiline) => "Input rejected: single-line text only.",
+                Some(crate::TextError::TooLong) => "Input rejected: text limit exceeded.",
+                Some(crate::TextError::CompositionConflict) => {
+                    "Input rejected: conflicting native composition."
+                }
+                None => "Editable single-line text",
+            })
+            .a11y_synthetic_children(move |builder| {
+                a11y_text::publish(
+                    builder,
+                    &a11y_map,
+                    vec![spec.borrow().clone()],
+                    anchor,
+                    caret,
+                )
+            })
+            .on_a11y_action(
+                gpui::AccessibleAction::SetTextSelection,
+                move |data, w, app| {
+                    if let Some(ActionData::SetTextSelection(selection)) = data {
+                        selection_entity.update(app, |field, cx| {
+                            let offsets = field.a11y_map.borrow().resolve(selection, |range| {
+                                field.buffer.display().get(range).map(str::to_owned)
+                            });
+                            if let Some((anchor, head)) = offsets {
+                                field.buffer.select(anchor, head);
+                                field.selection_changed(w, cx);
+                            }
+                        });
+                    }
+                },
+            )
+            .on_a11y_action(gpui::AccessibleAction::SetValue, move |data, w, app| {
+                if let Some(ActionData::Value(value)) = data {
+                    value_entity.update(app, |field, cx| {
+                        let result = field.buffer.set_text(value.as_ref());
+                        field.changed(result, w, cx);
+                    });
+                }
+            })
             .track_focus(&self.focus)
             .tab_index(0)
             .cursor(CursorStyle::IBeam)
