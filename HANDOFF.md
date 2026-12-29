@@ -32,3 +32,11 @@ Full `./scripts/check` passes (10 unit tests; private headless GPUI paint, UTF-1
 Synweft uses [client_window](src/lib.rs) to request GPUI 0.3.0 client decorations on Linux. Only draw native controls and edge grips when the window actually reports client decorations. Other platforms keep the default setup. The host owns panel visibility and actions. Shared helpers fit widths and supply labelled icon buttons with hover hints.
 
 `./scripts/check` passed. Synweft painted on a non-interactive Wayland background surface with software Vulkan. Private X11 exercised the consumer and panel resizing. Verify ordinary window decorations, move, edge resize, window controls and assistive announcements on the target desktop. Follow [the next experiment](ROADMAP.md).
+
+## Ordinary task surfaces
+The default shared action button no longer forces every variant into a
+bordered raised box. Ghost is unframed; primary/secondary have restrained
+outlines, danger and keyboard focus remain distinct. Inputs, documents,
+cards and separators use gentler radii/contrast, preserving bounding
+geometry and labels. Strict shared controls, IME and theme checks passed;
+the editor, Files and Control Center mapped in isolated ordinary windows.

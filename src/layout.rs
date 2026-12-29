@@ -8,12 +8,20 @@ use gpui::{CursorStyle, Div, MouseButton, SharedString, Window, div, prelude::*,
 
 /// 1px vertical border divider.
 pub fn divider_v() -> Div {
-    div().w(px(1.)).h_full().flex_none().bg(color(Role::Border))
+    div()
+        .w(px(1.))
+        .h_full()
+        .flex_none()
+        .bg(color(Role::Border).opacity(0.48))
 }
 
 /// 1px horizontal border divider.
 pub fn divider_h() -> Div {
-    div().h(px(1.)).w_full().flex_none().bg(color(Role::Border))
+    div()
+        .h(px(1.))
+        .w_full()
+        .flex_none()
+        .bg(color(Role::Border).opacity(0.48))
 }
 
 /// Flexible titlebar spacer that delegates window move/zoom/menu to the compositor
@@ -47,7 +55,7 @@ pub fn titlebar_shell() -> Div {
         .text_size(TypeScale::base())
         .text_color(color(Role::Muted))
         .border_b_1()
-        .border_color(color(Role::Border))
+        .border_color(color(Role::Border).opacity(0.48))
 }
 
 /// Standard 44px vertical left activity rail separating top and bottom icon groups.
@@ -59,7 +67,7 @@ pub fn activity_rail() -> Div {
         .py_2()
         .bg(color(Role::Panel))
         .border_r_1()
-        .border_color(color(Role::Border))
+        .border_color(color(Role::Border).opacity(0.48))
         .flex()
         .flex_col()
         .items_center()
@@ -75,7 +83,7 @@ pub fn pane_header(title: impl Into<SharedString>) -> Div {
         .justify_between()
         .bg(color(Role::Panel))
         .border_b_1()
-        .border_color(color(Role::Border))
+        .border_color(color(Role::Border).opacity(0.48))
         .child(
             div()
                 .text_size(TypeScale::base())
@@ -92,7 +100,7 @@ pub fn splitter_v() -> Div {
         .w(px(5.))
         .h_full()
         .border_l_1()
-        .border_color(color(Role::Border))
+        .border_color(color(Role::Border).opacity(0.48))
         .cursor(CursorStyle::ResizeLeftRight)
         .hover(|d| d.bg(color(Role::Focus)))
 }
@@ -104,7 +112,7 @@ pub fn splitter_h() -> Div {
         .h(px(5.))
         .w_full()
         .border_t_1()
-        .border_color(color(Role::Border))
+        .border_color(color(Role::Border).opacity(0.48))
         .cursor(CursorStyle::ResizeUpDown)
         .hover(|d| d.bg(color(Role::Focus)))
 }

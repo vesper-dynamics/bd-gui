@@ -414,11 +414,12 @@ impl gpui::Render for DocumentField {
             .p_2()
             .bg(color(Role::Raised))
             .border_1()
-            .border_color(color(if self.error.is_some() {
-                Role::Error
+            .rounded_lg()
+            .border_color(if self.error.is_some() {
+                color(Role::Error)
             } else {
-                Role::Border
-            }))
+                color(Role::Border).opacity(0.38)
+            })
             .focus_visible(|s| s.border_color(color(Role::Accent)))
             .overflow_hidden()
             .on_key_down(cx.listener(Self::key_down))

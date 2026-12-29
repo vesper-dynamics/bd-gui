@@ -22,10 +22,7 @@ pub fn action_button(
 ) -> Stateful<Div> {
     let label = label.into();
     if availability.can_activate() {
-        button_variant(id, label, variant)
-            .border_1()
-            .border_color(color(Role::Border))
-            .on_click(on_activate)
+        button_variant(id, label, variant).on_click(on_activate)
     } else {
         let suffix = match availability {
             ActionAvailability::Disabled => "unavailable",
@@ -48,10 +45,12 @@ pub fn action_button(
             .flex_none()
             .px_3()
             .py_1()
-            .rounded_md()
+            .rounded_lg()
             .border_1()
-            .border_color(color(Role::Border))
-            .bg(color(Role::Raised))
+            .border_color(color(Role::Border).opacity(0.0))
+            .when(variant != ButtonVariant::Ghost, |d| {
+                d.bg(color(Role::Raised).opacity(0.6))
+            })
             .text_color(color(Role::Disabled))
             .text_size(TypeScale::base())
             .line_height(crate::scale_font(px(20.)))

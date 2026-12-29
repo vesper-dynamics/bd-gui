@@ -105,3 +105,15 @@ document bindings and suppress native input commits while in normal mode.
 The actual headless document check verifies scaled gutter geometry, modal
 motion/delete/undo/insert and stale replacement refusal; the private AT-SPI
 smoke continues to pass.
+
+## Quiet ordinary interfaces
+
+Prefer an uncluttered task surface with the user's content as the main event.
+Use ghost actions for ordinary toolbar commands, restrained filled controls
+for the current action and clear error/focus indications. Disabled actions
+retain identity and geometry without heavy chrome. Shared input fields,
+buttons, rows and dialogs use softer corners; separators are lower contrast
+than text and focus rings. Reveal secondary commands from the originating
+control rather than displaying every feature or permanently advertising
+keyboard shortcuts. Keep the accessible label, keyboard route and explicit
+review for destructive operations.

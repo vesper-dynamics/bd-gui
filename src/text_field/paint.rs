@@ -213,14 +213,14 @@ impl gpui::Render for TextField {
             .min_w(px(80.))
             .px_2()
             .py_1()
-            .rounded_md()
+            .rounded_lg()
             .bg(color(Role::Raised))
             .border_1()
-            .border_color(color(if self.error.is_some() {
-                Role::Error
+            .border_color(if self.error.is_some() {
+                color(Role::Error)
             } else {
-                Role::Border
-            }))
+                color(Role::Border).opacity(0.52)
+            })
             .text_size(TypeScale::base())
             .line_height(crate::scale_font(px(22.)))
             .overflow_hidden()
