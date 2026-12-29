@@ -53,6 +53,14 @@ pub enum Icon {
     Minimize,
     /// Window maximize.
     Maximize,
+    /// Notification bell.
+    Bell,
+    /// Speaker / sound output.
+    Speaker,
+    /// Muted sound output.
+    SpeakerMuted,
+    /// Network connection.
+    Network,
     /// Window restore.
     Restore,
 }
@@ -121,6 +129,28 @@ impl Icon {
             Self::Close => &[&[3, 3, 13, 13], &[13, 3, 3, 13]],
             Self::Minimize => &[&[3, 9, 13, 9]],
             Self::Maximize => &[&[3, 3, 13, 3, 13, 13, 3, 13, 3, 3]],
+            Self::Bell => &[
+                &[
+                    3, 11, 4, 9, 4, 6, 5, 4, 8, 2, 11, 4, 12, 6, 12, 9, 13, 11, 3, 11,
+                ],
+                &[6, 13, 8, 15, 10, 13],
+            ],
+            Self::Speaker => &[
+                &[2, 6, 5, 6, 9, 3, 9, 13, 5, 10, 2, 10, 2, 6],
+                &[11, 5, 13, 8, 11, 11],
+                &[13, 3, 15, 8, 13, 13],
+            ],
+            Self::SpeakerMuted => &[
+                &[2, 6, 5, 6, 9, 3, 9, 13, 5, 10, 2, 10, 2, 6],
+                &[11, 6, 15, 10],
+                &[15, 6, 11, 10],
+            ],
+            Self::Network => &[
+                &[1, 5, 4, 3, 8, 2, 12, 3, 15, 5],
+                &[4, 8, 8, 6, 12, 8],
+                &[6, 11, 8, 10, 10, 11],
+                &[8, 13, 8, 14],
+            ],
             Self::Restore => &[
                 &[2, 5, 11, 5, 11, 14, 2, 14, 2, 5],
                 &[5, 5, 5, 2, 14, 2, 14, 11, 11, 11],
