@@ -2,11 +2,27 @@
 
 <img align="right" src="assets/repo-mark.svg" alt="bd-gui repository mark: layered graphical windows and pointer" width="96" height="96">
 
-Shared GPUI desktop component, icon, layout, overlay, and theming system for native Baby Dragon applications.
+A native desktop component library for Baby Dragon: GPUI controls, icons, layouts, overlays, text entry, accessibility and live shared themes.
 
 [Build & run](#build--verify) · [Checks](scripts/check) · [Development checkpoint](HANDOFF.md) · [Baby Dragon](https://github.com/vesper-dynamics/baby-dragon)
 
-**Status:** `0.5.0-dev` · Linux (Wayland & X11) · `#![forbid(unsafe_code)]` · `#![deny(missing_docs)]`
+**Status:** `0.5.0-dev` · Active development · Linux (Wayland & X11) · `#![forbid(unsafe_code)]` · `#![deny(missing_docs)]`
+
+![Actual bd-gui native Interaction gallery showing settings draft, tree, drag-and-drop sample and a million-row virtual table](assets/screenshots/main.png)
+
+*Actual native gallery, Vesper theme, showing the typed action registry, synthetic tree and virtualized one-million-row table. No host files are read by the demo.*
+
+[Buttons, badges, forms and controls](assets/screenshots/controls.png) · [Gallery source](examples/gallery.rs) · [Terminal reference gallery](https://github.com/vesper-dynamics/bd-showcase)
+
+## Quick try
+
+With Rust 1.100.1 and the Baby Dragon sibling checkouts available:
+
+```sh
+cargo run --locked --features document --example gallery
+```
+
+The gallery is also exposed by [bd-showcase](https://github.com/vesper-dynamics/bd-showcase)'s `./scripts/gui`. All examples are synthetic. See the [Baby Dragon integration map](https://github.com/vesper-dynamics/baby-dragon) for checkout layout.
 
 ## Foundation checkpoint
 
