@@ -85,6 +85,59 @@ fn main() {
                     let s = field.read(app).snapshot();
                     assert_eq!(s.read(0..s.bytes()).as_deref(), Some("first\nかなsecond"));
                     assert_eq!(s.revision(), 3);
+                    // The optional code surface reserves a measured gutter and
+                    // uses the same underlying document/keymap and undo history.
+                    let x = field.update(app, |this, cx| {
+                        this.bounds_for_range(0..0, gpui::Bounds::default(), w, cx)
+                            .unwrap()
+                            .left()
+                    });
+                    field.update(app, |this, cx| {
+                        this.set_code_presentation(
+                            bd_gui::document::CodePresentation::default(),
+                            cx,
+                        );
+                        this.set_keymap(bd_editor::document::bindings::Keymap::Vim, w, cx);
+                        this.select_range(s.revision(), 0..0, w, cx).unwrap();
+                    });
+                    w.draw(app).clear(app);
+                    let new_x = field.update(app, |this, cx| {
+                        this.bounds_for_range(0..0, gpui::Bounds::default(), w, cx)
+                            .unwrap()
+                            .left()
+                    });
+                    assert!(new_x > x + gpui::px(20.));
+                    // Normal mode deliberately ignores a stale native input callback.
+                    field.update(app, |this, cx| {
+                        this.replace_text_in_range(None, "forbidden", w, cx)
+                    });
+                    assert_eq!(field.read(app).snapshot().revision(), s.revision());
+                    press(w, app, "d");
+                    press(w, app, "w");
+                    w.draw(app).clear(app);
+                    let edited = field.read(app).snapshot();
+                    assert_eq!(
+                        edited.read(0..edited.bytes()).as_deref(),
+                        Some("かなsecond")
+                    );
+                    press(w, app, "u");
+                    w.draw(app).clear(app);
+                    let restored = field.read(app).snapshot();
+                    assert_eq!(
+                        restored.read(0..restored.bytes()).as_deref(),
+                        Some("first\nかなsecond")
+                    );
+                    field.update(app, |this, cx| {
+                        assert!(
+                            this.replace_range(s.revision(), 0..1, "stale", w, cx)
+                                .is_err()
+                        );
+                    });
+                    press(w, app, "i");
+                    field.update(app, |this, cx| this.replace_text_in_range(None, "X", w, cx));
+                    press(w, app, "escape");
+                    assert_eq!(field.read(app).mode_label(), "Normal");
+
                     result.set(true);
                     w.remove_window();
                 })

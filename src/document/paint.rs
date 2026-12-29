@@ -5,8 +5,9 @@ use crate::{Role, TypeScale, a11y_text, color};
 use accesskit::{ActionData, Rect};
 use bd_editor::document::{Selection, Snapshot};
 use gpui::{
-    Bounds, Context, CursorStyle, ElementInputHandler, MouseButton, Pixels, Point, ScrollDelta,
-    ShapedLine, TextAlign, TextRun, Window, canvas, div, fill, point, prelude::*, px, size,
+    Bounds, ContentMask, Context, CursorStyle, ElementInputHandler, MouseButton, Pixels, Point,
+    ScrollDelta, ShapedLine, TextAlign, TextRun, Window, canvas, div, fill, point, prelude::*, px,
+    size,
 };
 use std::ops::Range;
 use std::{cell::RefCell, rc::Rc};
@@ -16,6 +17,8 @@ struct Row {
     start: usize,
     end: usize,
     line: ShapedLine,
+    number: Option<ShapedLine>,
+    marker: Option<Role>,
     stops: Vec<(usize, Pixels)>,
     y: Pixels,
 }
@@ -142,6 +145,20 @@ impl gpui::Render for DocumentField {
                         first = caret + 1 - visible;
                     }
                 }
+                let gutter = this
+                    .code
+                    .as_ref()
+                    .filter(|c| c.line_numbers)
+                    .map_or(px(0.), |_| {
+                        crate::scale_font(px(
+                            14. + (snap.lines().to_string().len().max(3) as f32) * 9.
+                        ))
+                    });
+                let gutter = gutter.min(bounds.size.width / 2.);
+                let bounds = Bounds::new(
+                    point(bounds.left() + gutter, bounds.top()),
+                    size((bounds.size.width - gutter).max(px(1.)), bounds.size.height),
+                );
                 let mut rows = Vec::new();
                 let mut scroll = px(0.);
                 for i in first..snap.lines().min(first.saturating_add(visible)) {
@@ -150,8 +167,33 @@ impl gpui::Render for DocumentField {
                     let mut display = String::new();
                     let mut map = Vec::new();
                     let mut col = 0usize;
+                    // Bound expensive lexical work on pathological long lines.
+                    let mut source_roles = if text.len() <= 32768 {
+                        this.code
+                            .as_ref()
+                            .and_then(|c| c.syntax)
+                            .map_or_else(Vec::new, |classify| classify(text))
+                    } else {
+                        Vec::new()
+                    };
+                    source_roles.retain(|(r, _)| {
+                        r.start < r.end
+                            && r.end <= text.len()
+                            && text.is_char_boundary(r.start)
+                            && text.is_char_boundary(r.end)
+                    });
+                    source_roles.sort_unstable_by_key(|(r, _)| r.start);
+                    let font = w.text_style().font();
+                    let mut runs: Vec<TextRun> = Vec::new();
+                    let default_role = if this.code.is_some() {
+                        Role::Code
+                    } else {
+                        Role::Body
+                    };
+                    let default_ink = color(default_role);
                     for (at, g) in text.grapheme_indices(true) {
-                        map.push((start + at, display.len()));
+                        let before = display.len();
+                        map.push((start + at, before));
                         if g == "\t" {
                             let n = 4 - col % 4;
                             display.extend(std::iter::repeat_n(' ', n));
@@ -160,19 +202,63 @@ impl gpui::Render for DocumentField {
                             display.push_str(g);
                             col += unicode_width::UnicodeWidthStr::width(g).max(1);
                         }
+                        let index = source_roles.partition_point(|(range, _)| range.start <= at);
+                        let ink = index
+                            .checked_sub(1)
+                            .and_then(|i| source_roles.get(i))
+                            .filter(|(range, _)| range.end >= at + g.len())
+                            .map_or(default_ink, |(_, role)| color(*role));
+                        if let Some(last) = runs.last_mut().filter(|last| last.color == ink) {
+                            last.len += display.len() - before;
+                        } else {
+                            runs.push(TextRun {
+                                len: display.len() - before,
+                                font: font.clone(),
+                                color: ink,
+                                background_color: None,
+                                underline: None,
+                                strikethrough: None,
+                            });
+                        }
                     }
                     map.push((start + text.len(), display.len()));
-                    let run = TextRun {
-                        len: display.len(),
-                        font: w.text_style().font(),
-                        color: color(Role::Body),
-                        background_color: None,
-                        underline: None,
-                        strikethrough: None,
+                    if runs.is_empty() {
+                        runs.push(TextRun {
+                            len: 0,
+                            font: font.clone(),
+                            color: color(default_role),
+                            background_color: None,
+                            underline: None,
+                            strikethrough: None,
+                        });
+                    }
+                    let number = if gutter > px(0.) {
+                        let label = (i + 1).to_string();
+                        let run = TextRun {
+                            len: label.len(),
+                            font: font.clone(),
+                            color: color(Role::Gutter),
+                            background_color: None,
+                            underline: None,
+                            strikethrough: None,
+                        };
+                        Some(w.text_system().shape_line(
+                            label.into(),
+                            TypeScale::base(),
+                            &[run],
+                            None,
+                        ))
+                    } else {
+                        None
                     };
+                    let marker = this
+                        .code
+                        .as_ref()
+                        .and_then(|c| c.markers.get(&(i + 1)))
+                        .copied();
                     let line =
                         w.text_system()
-                            .shape_line(display.into(), TypeScale::base(), &[run], None);
+                            .shape_line(display.into(), TypeScale::base(), &runs, None);
                     let stops = map
                         .into_iter()
                         .map(|(at, index)| (at, line.x_for_index(index)))
@@ -181,6 +267,8 @@ impl gpui::Render for DocumentField {
                         start,
                         end: start + text.len(),
                         line,
+                        number,
+                        marker,
                         stops,
                         y: bounds.top() + line_height * (i - first) as f32,
                     };
@@ -229,27 +317,56 @@ impl gpui::Render for DocumentField {
                 let selection = this.session.selection().range();
                 let marked = this.session.marked();
                 if focused {
-                    w.handle_input(&focus, ElementInputHandler::new(bounds, paint.clone()), cx);
-                    for b in g.bounds(selection.clone()) {
-                        w.paint_quad(fill(
-                            b,
-                            color(if selection.is_empty() {
-                                Role::Caret
-                            } else {
-                                Role::Focus
-                            }),
-                        ));
+                    if this.bindings.typing() {
+                        w.handle_input(
+                            &focus,
+                            ElementInputHandler::new(g.bounds, paint.clone()),
+                            cx,
+                        );
                     }
+                    w.with_content_mask(Some(ContentMask { bounds: g.bounds }), |w| {
+                        for b in g.bounds(selection.clone()) {
+                            w.paint_quad(fill(
+                                b,
+                                color(if selection.is_empty() {
+                                    Role::Caret
+                                } else {
+                                    Role::Focus
+                                }),
+                            ));
+                        }
+                    });
                 }
                 for row in &g.rows {
-                    let _ = row.line.paint(
-                        point(bounds.left() - g.scroll, row.y),
-                        g.line_height,
-                        TextAlign::Left,
-                        None,
-                        w,
-                        cx,
-                    );
+                    if let Some(number) = &row.number {
+                        if let Some(role) = row.marker {
+                            w.paint_quad(fill(
+                                Bounds::new(
+                                    point(bounds.left(), row.y),
+                                    size(px(3.), g.line_height),
+                                ),
+                                color(role),
+                            ));
+                        }
+                        let _ = number.paint(
+                            point(g.bounds.left() - number.width - px(7.), row.y),
+                            g.line_height,
+                            TextAlign::Left,
+                            None,
+                            w,
+                            cx,
+                        );
+                    }
+                    w.with_content_mask(Some(ContentMask { bounds: g.bounds }), |w| {
+                        let _ = row.line.paint(
+                            point(g.bounds.left() - g.scroll, row.y),
+                            g.line_height,
+                            TextAlign::Left,
+                            None,
+                            w,
+                            cx,
+                        );
+                    });
                 }
                 if let Some(mark) = marked {
                     for b in g.bounds(mark) {
@@ -291,6 +408,7 @@ impl gpui::Render for DocumentField {
             .track_focus(&self.focus)
             .tab_index(0)
             .cursor(CursorStyle::IBeam)
+            .when(self.code.is_some(),|d|d.font_family("Noto Sans Mono"))
             .size_full()
             .min_h(px(88.))
             .p_2()

@@ -48,6 +48,9 @@ impl EntityInputHandler for DocumentField {
         self.session.marked().map(|r| self.session.to_native(r))
     }
     fn unmark_text(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if !self.bindings.typing() {
+            return;
+        }
         let r = self.session.commit_mark();
         self.changed(r, w, cx);
     }
@@ -58,6 +61,9 @@ impl EntityInputHandler for DocumentField {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.bindings.typing() {
+            return;
+        }
         let r = self.session.replace(range, text);
         self.changed(r, w, cx);
     }
@@ -69,6 +75,9 @@ impl EntityInputHandler for DocumentField {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.bindings.typing() {
+            return;
+        }
         let r = self.session.mark(range, text, selected);
         self.changed(r, w, cx);
     }

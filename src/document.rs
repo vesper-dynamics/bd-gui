@@ -1,9 +1,13 @@
 //! Native bounded multiline editor backed by bd-editor, not a second document engine.
+use bd_editor::document::bindings::{Bindings, Command, Keymap};
 use bd_editor::document::{Error, Selection, Snapshot, session::Session};
 use gpui::{App, ClipboardItem, Context, FocusHandle, Focusable, KeyDownEvent, Window};
+use std::{collections::BTreeMap, ops::Range};
 
+mod code;
 mod native;
 mod paint;
+pub use code::{CodePresentation, SyntaxLine};
 
 /// A local editable document surface. The host owns file reads, saving, and
 /// collaboration. Native composition stays outside the committed undo history.
@@ -18,6 +22,8 @@ pub struct DocumentField {
     error: Option<Error>,
     blur: Option<gpui::Subscription>,
     a11y_map: crate::a11y_text::SharedMap,
+    code: Option<CodePresentation>,
+    bindings: Bindings,
 }
 impl DocumentField {
     /// Open a bounded text snapshot with a native focus target.
@@ -38,11 +44,88 @@ impl DocumentField {
             error: None,
             blur: None,
             a11y_map: crate::a11y_text::map(),
+            code: None,
+            bindings: Bindings::new(Keymap::Code),
         })
     }
     /// Immutable committed snapshot; the host explicitly saves it if requested.
     pub fn snapshot(&self) -> Snapshot {
         self.session.committed()
+    }
+    /// Current committed selection. Positions are UTF-8 byte offsets.
+    pub fn selection(&self) -> Selection {
+        self.session.selection()
+    }
+    /// Safely select an exact range from a current snapshot; do not split graphemes.
+    pub fn select_range(
+        &mut self,
+        revision: u64,
+        range: Range<usize>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), Error> {
+        let snap = self.snapshot();
+        if snap.revision() != revision || self.session.marked().is_some() {
+            return Err(Error::Conflict);
+        }
+        if range.start > range.end
+            || range.end > snap.bytes()
+            || snap.snap(range.start, bd_editor::buffer::Bias::Left) != range.start
+            || snap.snap(range.end, bd_editor::buffer::Bias::Right) != range.end
+        {
+            return Err(Error::Range);
+        }
+        self.session.select(Selection {
+            anchor: range.start,
+            head: range.end,
+        });
+        self.moved(w, cx);
+        Ok(())
+    }
+    /// Apply a reviewed replacement only to a current committed snapshot.
+    pub fn replace_range(
+        &mut self,
+        revision: u64,
+        range: Range<usize>,
+        text: &str,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), Error> {
+        self.select_range(revision, range.clone(), w, cx)?;
+        let result = self.session.replace(Some(range), text);
+        self.changed(result, w, cx);
+        result
+    }
+    /// Optional code presentation. All other DocumentField consumers keep their existing appearance.
+    pub fn set_code_presentation(
+        &mut self,
+        presentation: CodePresentation,
+        cx: &mut Context<Self>,
+    ) {
+        self.code = Some(presentation);
+        self.geometry = None;
+        cx.notify();
+    }
+    /// One-based line gutter roles, supplied by the host for the current snapshot.
+    pub fn set_gutter_markers(
+        &mut self,
+        markers: BTreeMap<usize, crate::Role>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(code) = &mut self.code {
+            code.markers = markers;
+            cx.notify();
+        }
+    }
+    /// Switch editing maps explicitly, cancelling any uncommitted composition.
+    pub fn set_keymap(&mut self, map: Keymap, w: &mut Window, cx: &mut Context<Self>) {
+        self.session.cancel_mark();
+        self.bindings = Bindings::new(map);
+        self.changed(Ok(()), w, cx);
+    }
+    /// Label for the current shared document keymap state.
+    pub fn mode_label(&self) -> &'static str {
+        self.bindings.label()
     }
     /// Most recent input error, if any.
     pub fn error(&self) -> Option<Error> {
@@ -65,7 +148,7 @@ impl DocumentField {
         let m = &key.modifiers;
         // AltGr and platform-composed character input are native text events,
         // never Ctrl/Alt shortcuts.
-        if event.prefer_character_input {
+        if event.prefer_character_input && self.bindings.typing() {
             return;
         }
         if self.session.marked().is_some() {
@@ -86,6 +169,57 @@ impl DocumentField {
         }
         let snap = self.snapshot();
         let mut sel = self.session.selection();
+        // Modal editing delegates motions and operators to the shared document bindings.
+        // Ordinary host Ctrl/Alt shortcuts still propagate.
+        let modal_key = if m.secondary(cx) && !m.alt && key.key == "r" && !self.bindings.typing() {
+            Some("ctrl-r")
+        } else if !(m.control || m.alt || m.platform || m.function) {
+            Some(
+                key.key_char
+                    .as_deref()
+                    .filter(|s| {
+                        !s.is_empty() && s.chars().count() == 1 && !s.chars().any(char::is_control)
+                    })
+                    .unwrap_or(key.key.as_str()),
+            )
+        } else {
+            None
+        };
+        if let Some(k) = modal_key {
+            let command = self.bindings.press(k, &snap, &mut sel);
+            if command != Command::Native {
+                self.session.select(sel);
+                match command {
+                    Command::Copy | Command::Cut => {
+                        if !sel.range().is_empty()
+                            && let Some(text) = snap.read(sel.range())
+                        {
+                            cx.write_to_clipboard(ClipboardItem::new_string(text));
+                            if command == Command::Cut {
+                                let r = self.session.replace(None, "");
+                                self.changed(r, w, cx);
+                            }
+                        }
+                    }
+                    Command::Paste => {
+                        if let Some(text) = cx.read_from_clipboard().and_then(|i| i.text()) {
+                            let r = self.session.replace(None, &text);
+                            self.changed(r, w, cx);
+                        }
+                    }
+                    Command::Undo | Command::Redo => {
+                        self.session.history(command == Command::Redo);
+                        self.changed(Ok(()), w, cx);
+                    }
+                    _ => {}
+                }
+                self.moved(w, cx);
+                w.prevent_default();
+                cx.stop_propagation();
+                return;
+            }
+        }
+
         if m.secondary(cx) && !m.alt {
             match key.key.as_str() {
                 "a" => self.session.select(Selection {

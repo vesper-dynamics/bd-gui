@@ -1,5 +1,14 @@
 # bd-gui · 0.5.0-dev
 
+## 2026-12-29 · Standalone code editor foundation
+
+Optional code presentation adds scaled line numbers, bounded theme-role lexical
+spans, marker gutter and monospaced source, without changing ordinary document
+view defaults. Explicit Code/Vim/Helix bindings, committed snapshot selection
+and replacement, stale-revision refusal and native modal input guard share
+the existing engine. Full strict checks, actual headless modal/gutter tests
+at 100% and 150%, and private AT-SPI smoke all passed.
+
 ## 2026-12-29 · Shared accessibility and composition
 
 Keyboard focus/activation, disabled and toggled semantics, grapheme-aware

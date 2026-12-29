@@ -94,3 +94,14 @@ single-line/multiline text, caret changes and working accessible button
 activation. It does not run Orca, install services or test the host desktop.
 The shared UI foundation enables screen-reader support but does not claim
 all application-specific widgets are accessible.
+
+The optional DocumentField code presentation used by Vesper Edit reserves a
+scaled one-based gutter, accepts caller-supplied line-local role spans and
+current-snapshot marker roles, and uses a monospaced font. It shares the same
+shaping/selection/IME and AT-SPI geometry with ordinary document views. Public
+selection and replacement require the current committed revision and complete
+grapheme boundaries. Optional explicit Vim/Helix modes use bd-editor's
+document bindings and suppress native input commits while in normal mode.
+The actual headless document check verifies scaled gutter geometry, modal
+motion/delete/undo/insert and stale replacement refusal; the private AT-SPI
+smoke continues to pass.
