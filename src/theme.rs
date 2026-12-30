@@ -5,6 +5,60 @@ use std::sync::atomic::{AtomicU8, AtomicU16, Ordering};
 
 static ACTIVE_THEME: AtomicU8 = AtomicU8::new(0);
 static ACTIVE_FONT_SCALE: AtomicU16 = AtomicU16::new(100);
+static ACTIVE_DENSITY: AtomicU8 = AtomicU8::new(0);
+
+/// Interface spacing density shared across Baby Dragon applications.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Density {
+    /// Balanced default spacing and comfortable pointer/touch targets.
+    #[default]
+    Comfortable,
+    /// Tighter vertical rhythm for information-dense workspaces.
+    Compact,
+}
+
+impl Density {
+    /// Stable identifier for saved preferences.
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Comfortable => "comfortable",
+            Self::Compact => "compact",
+        }
+    }
+
+    /// Standard control row height in logical pixels.
+    pub fn row_height(self) -> Pixels {
+        match self {
+            Self::Comfortable => px(36.),
+            Self::Compact => px(30.),
+        }
+    }
+
+    /// Standard vertical padding for buttons and list items.
+    pub fn control_padding_y(self) -> Pixels {
+        match self {
+            Self::Comfortable => px(5.),
+            Self::Compact => px(3.),
+        }
+    }
+}
+
+/// Active UI density currently used by shared controls.
+pub fn active_density() -> Density {
+    match ACTIVE_DENSITY.load(Ordering::Relaxed) {
+        1 => Density::Compact,
+        _ => Density::Comfortable,
+    }
+}
+
+/// Set the active UI density for subsequent GPUI renders.
+pub fn set_density(density: Density) {
+    let code = match density {
+        Density::Comfortable => 0,
+        Density::Compact => 1,
+    };
+    ACTIVE_DENSITY.store(code, Ordering::Relaxed);
+}
 
 /// Current process-local UI font scale; shared sync updates it on confirmed writes.
 pub fn active_font_scale() -> FontScale {
@@ -22,8 +76,12 @@ pub fn scale_font(px: Pixels) -> Pixels {
 /// Curated desktop color themes sharing `bd-theme::Role` semantics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DesktopTheme {
-    /// Warm dark plum-charcoal palette (Synweft default).
+    /// Neutral Material-inspired dark palette (default product appearance).
     #[default]
+    Dark,
+    /// Neutral Material-inspired light palette for bright workspaces.
+    Light,
+    /// Warm dark plum-charcoal palette (Vesper personal identity).
     Vesper,
     /// Neutral deep graphite dark palette.
     Obsidian,
@@ -90,7 +148,9 @@ pub struct Palette {
 
 impl DesktopTheme {
     /// Stable chooser ordering; persist the string identifier rather than an enum index.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 14] = [
+        Self::Dark,
+        Self::Light,
         Self::Vesper,
         Self::Obsidian,
         Self::Dawn,
@@ -108,6 +168,8 @@ impl DesktopTheme {
     /// Stable identifier for a host's saved appearance settings.
     pub const fn id(self) -> &'static str {
         match self {
+            Self::Dark => "dark",
+            Self::Light => "light",
             Self::Vesper => "vesper",
             Self::Obsidian => "obsidian",
             Self::Dawn => "dawn",
@@ -126,6 +188,8 @@ impl DesktopTheme {
     /// Human-readable label for theme pickers.
     pub const fn label(self) -> &'static str {
         match self {
+            Self::Dark => "Dark",
+            Self::Light => "Light",
             Self::Vesper => "Vesper",
             Self::Obsidian => "Obsidian",
             Self::Dawn => "Dawn",
@@ -156,6 +220,44 @@ impl DesktopTheme {
     /// Resolve this theme into concrete GPUI [`Hsla`] colors.
     pub fn palette(self) -> Palette {
         match self {
+            Self::Dark => Palette {
+                canvas: rgb(0x111318).into(),
+                panel: rgb(0x191c22).into(),
+                raised: rgb(0x232730).into(),
+                hover: rgb(0x2d323d).into(),
+                border: rgb(0x3a404d).into(),
+                muted: rgb(0x9ea5b4).into(),
+                focus: rgb(0x243b5c).into(),
+                accent: rgb(0xa8c7fa).into(),
+                success: rgb(0x81c995).into(),
+                alert: rgb(0xfdd663).into(),
+                error: rgb(0xf28b82).into(),
+                body: rgb(0xe8ecf3).into(),
+                diff_added_bg: rgb(0x15291e).into(),
+                diff_removed_bg: rgb(0x2e191a).into(),
+                diff_modified_bg: rgb(0x1b2434).into(),
+                diff_added_inline: rgb(0x1e402c).into(),
+                diff_removed_inline: rgb(0x4b2224).into(),
+            },
+            Self::Light => Palette {
+                canvas: rgb(0xf1f3f7).into(),
+                panel: rgb(0xf8f9fc).into(),
+                raised: rgb(0xffffff).into(),
+                hover: rgb(0xe6eaf2).into(),
+                border: rgb(0xd0d6e2).into(),
+                muted: rgb(0x5a6270).into(),
+                focus: rgb(0xd6e4fa).into(),
+                accent: rgb(0x1a56b0).into(),
+                success: rgb(0x186a3b).into(),
+                alert: rgb(0x8a5200).into(),
+                error: rgb(0xb3261e).into(),
+                body: rgb(0x1b1f26).into(),
+                diff_added_bg: rgb(0xe6f4ea).into(),
+                diff_removed_bg: rgb(0xfce8e6).into(),
+                diff_modified_bg: rgb(0xe8f0fe).into(),
+                diff_added_inline: rgb(0xcdebd6).into(),
+                diff_removed_inline: rgb(0xf6cbc7).into(),
+            },
             Self::Vesper => Palette {
                 canvas: rgb(0x131116).into(),
                 panel: rgb(0x1a161c).into(),
@@ -346,6 +448,41 @@ impl TypeScale {
     /// Scaled document/modal hero title.
     pub fn xl() -> Pixels {
         scale_font(Self::XL)
+    }
+}
+
+/// Shared Material-inspired corner radius scale for outer surfaces and controls.
+pub struct Shape;
+
+impl Shape {
+    /// Extra-small corner radius (`4px`) for keycaps and tight inline indicators.
+    pub fn xs() -> Pixels {
+        px(4.)
+    }
+
+    /// Small corner radius (`8px`) for compact rows and nested chips.
+    pub fn sm() -> Pixels {
+        px(8.)
+    }
+
+    /// Medium corner radius (`12px`) for buttons, inputs, and segmented controls.
+    pub fn md() -> Pixels {
+        px(12.)
+    }
+
+    /// Large corner radius (`16px`) for cards, menus, and popovers.
+    pub fn lg() -> Pixels {
+        px(16.)
+    }
+
+    /// Extra-large corner radius (`24px`) for primary floating panels and sheets.
+    pub fn xl() -> Pixels {
+        px(24.)
+    }
+
+    /// Full pill radius (`9999px`) for switches, badges, and floating islands.
+    pub fn full() -> Pixels {
+        px(9999.)
     }
 }
 

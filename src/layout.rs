@@ -1,10 +1,10 @@
 //! Window chrome, responsive side-panel clamping, rails, headers, and splitters.
 use crate::{
     controls::{card, row},
-    theme::{TypeScale, color},
+    theme::{Shape, TypeScale, color},
 };
 use bd_theme::Role;
-use gpui::{CursorStyle, Div, MouseButton, SharedString, Window, div, prelude::*, px};
+use gpui::{CursorStyle, Div, MouseButton, SharedString, Stateful, Window, div, prelude::*, px};
 
 /// 1px vertical border divider.
 pub fn divider_v() -> Div {
@@ -97,8 +97,177 @@ pub fn header_menu_right(window: &Window) -> gpui::Pixels {
     }
     let controls = window.window_controls();
     let count = 1 + usize::from(controls.minimize) + usize::from(controls.maximize);
-    // 30px icon actions, 4px gap, 8px header inset.
-    px(8. + 34. * count as f32)
+    // 32px icon actions, 4px gap, 8px header inset.
+    px(8. + 36. * count as f32)
+}
+
+/// State for an inline headerbar menu triggered by the hamburger (`Icon::Menu`) control.
+///
+/// When collapsed, the header shows ordinary app/document context beside the
+/// hamburger button. When expanded, named menu groups (such as `File`, `Edit`,
+/// `View`) appear inline in the existing header space without adding a permanent
+/// menu bar row; dismissing restores the normal header.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct HeaderMenuState {
+    /// Whether the inline menu group strip is currently expanded.
+    pub expanded: bool,
+    /// Currently open menu group index, if any.
+    pub active_group: Option<usize>,
+}
+
+impl HeaderMenuState {
+    /// Toggle the inline menu strip open or closed.
+    pub fn toggle(&mut self) {
+        if self.expanded {
+            self.dismiss();
+        } else {
+            self.expanded = true;
+            self.active_group = None;
+        }
+    }
+
+    /// Open a menu group dropdown, or close it if already active.
+    pub fn toggle_group(&mut self, index: usize) {
+        self.expanded = true;
+        if self.active_group == Some(index) {
+            self.active_group = None;
+        } else {
+            self.active_group = Some(index);
+        }
+    }
+
+    /// Switch the open dropdown on pointer hover only when another group is already open.
+    pub fn hover_group(&mut self, index: usize) {
+        if self.expanded && self.active_group.is_some() {
+            self.active_group = Some(index);
+        }
+    }
+
+    /// Dismiss any open dropdown and restore the ordinary header context.
+    pub fn dismiss(&mut self) {
+        self.expanded = false;
+        self.active_group = None;
+    }
+
+    /// Returns `true` when the inline menu strip is expanded.
+    pub const fn is_expanded(&self) -> bool {
+        self.expanded
+    }
+}
+
+/// Inline header menu group trigger (e.g. `File`, `Edit`, `View`) honoring the 3-way state rule.
+pub fn header_menu_group_button(
+    id: impl Into<gpui::ElementId>,
+    label: impl Into<SharedString>,
+    active: bool,
+) -> Stateful<Div> {
+    let text: SharedString = label.into();
+    div()
+        .id(id)
+        .role(gpui::Role::Button)
+        .aria_label(text.clone())
+        .aria_selected(active)
+        .tab_index(0)
+        .focus_visible(|d| d.border_2().border_color(color(Role::Accent)))
+        .flex_none()
+        .px_2()
+        .py(px(3.))
+        .rounded(Shape::sm())
+        .border_1()
+        .border_color(if active {
+            color(Role::Accent).opacity(0.45)
+        } else {
+            color(Role::Border).opacity(0.0)
+        })
+        .when(active, |d| {
+            d.bg(color(Role::Focus)).text_color(color(Role::Accent))
+        })
+        .when(!active, |d| {
+            d.text_color(color(Role::Body))
+                .hover(|h| h.bg(color(Role::Hover)))
+        })
+        .cursor_pointer()
+        .text_size(TypeScale::base())
+        .child(text)
+}
+
+/// Anchored dropdown container for an expanded inline header menu group.
+pub fn header_menu_dropdown() -> Div {
+    div()
+        .min_w(px(190.))
+        .p_1()
+        .rounded(Shape::lg())
+        .bg(color(Role::Panel))
+        .border_1()
+        .border_color(color(Role::Border).opacity(0.55))
+        .shadow_md()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+}
+
+/// Concise menu row displaying a setting label, its current value, and a trailing
+/// chevron indicating further choices can be cycled or opened.
+pub fn menu_value_row(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    value: impl Into<SharedString>,
+    availability: crate::ActionAvailability,
+    on_activate: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> Stateful<Div> {
+    let label: SharedString = label.into();
+    let value: SharedString = value.into();
+    let aria = format!("{label}: {value}");
+    let enabled = availability.can_activate();
+    let mut row_el = div()
+        .id(id)
+        .role(gpui::Role::Button)
+        .aria_label(aria)
+        .w_full()
+        .px_2()
+        .py(px(5.))
+        .rounded(Shape::sm())
+        .border_1()
+        .border_color(color(Role::Border).opacity(0.0))
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap_2()
+        .text_size(TypeScale::base())
+        .child(
+            div()
+                .text_color(color(if enabled { Role::Body } else { Role::Disabled }))
+                .child(label),
+        )
+        .child(
+            row()
+                .gap_1()
+                .flex_none()
+                .child(
+                    div()
+                        .text_size(TypeScale::sm())
+                        .text_color(color(if enabled { Role::Muted } else { Role::Disabled }))
+                        .child(value),
+                )
+                .child(crate::icon_view(
+                    crate::Icon::ChevronRight,
+                    15.,
+                    if enabled { Role::Muted } else { Role::Disabled },
+                )),
+        );
+    if enabled {
+        row_el = row_el
+            .tab_index(0)
+            .cursor_pointer()
+            .focus_visible(|d| d.border_2().border_color(color(Role::Accent)))
+            .hover(|d| d.bg(color(Role::Hover)))
+            .on_click(on_activate);
+    } else {
+        row_el = row_el
+            .cursor(CursorStyle::Arrow)
+            .a11y_synthetic_children(|builder| builder.parent_node().set_disabled());
+    }
+    row_el
 }
 
 /// Standard 42px top titlebar shell with panel surface and bottom hairline border.

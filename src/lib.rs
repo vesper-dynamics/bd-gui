@@ -26,11 +26,12 @@ pub use controls::{
     list_row, pill, progress_bar, progress_fraction, row, section_label, segmented_track,
     select_button, status_badge, toggle_row, tool,
 };
-pub use icons::{Icon, icon_button, icon_view};
+pub use icons::{Icon, IconAssets, icon_button, icon_view};
 pub use layout::{
-    HEADER_HEIGHT, activity_rail, divider_h, divider_v, drag_spacer, empty_state,
-    header_menu_right, header_window_buttons, pane_header, panel_widths, resize_grips, splitter_h,
-    splitter_v, titlebar_shell,
+    HEADER_HEIGHT, HeaderMenuState, activity_rail, divider_h, divider_v, drag_spacer, empty_state,
+    header_menu_dropdown, header_menu_group_button, header_menu_right, header_window_buttons,
+    menu_value_row, pane_header, panel_widths, resize_grips, splitter_h, splitter_v,
+    titlebar_shell,
 };
 pub use overlay::{modal_backdrop, modal_card};
 pub use surface::{
@@ -40,8 +41,8 @@ pub use surface::{
 pub use text_field::TextField;
 pub use text_model::{TextBuffer, TextError};
 pub use theme::{
-    DesktopTheme, Palette, TypeScale, active_font_scale, active_theme, canvas_bg, color, palette,
-    scale_font, set_theme,
+    Density, DesktopTheme, Palette, Shape, TypeScale, active_density, active_font_scale,
+    active_theme, canvas_bg, color, palette, scale_font, set_density, set_theme,
 };
 pub use theme_sync::{
     choose_shared_font_scale, choose_shared_theme, start_theme_sync, theme_sync_error,
@@ -49,9 +50,9 @@ pub use theme_sync::{
 
 use gpui::{App, Bounds, WindowBounds, WindowOptions, px, size};
 
-/// Native application with the Linux window backends enabled.
+/// Native application with the Linux window backends and Material Symbols assets enabled.
 pub fn application() -> gpui::Application {
-    gpui_platform::application()
+    gpui_platform::application().with_assets(IconAssets)
 }
 
 /// Center the initial window and leave resizing to the desktop.
@@ -111,23 +112,27 @@ mod tests {
             assert_ne!(p.panel, p.body);
             assert_eq!(theme.color(Role::Accent), p.accent);
         }
-        for icon in [
-            Icon::Menu,
-            Icon::Files,
-            Icon::Git,
-            Icon::Review,
-            Icon::Preview,
-            Icon::Mic,
-            Icon::Settings,
-            Icon::Search,
-            Icon::Sparkle,
-            Icon::Check,
-            Icon::Close,
-        ] {
-            for stroke in icon.strokes() {
-                assert!(stroke.len() >= 4 && stroke.len() % 2 == 0);
-                assert!(stroke.iter().all(|&coord| coord <= 16));
-            }
+        use gpui::AssetSource;
+        for icon in Icon::ALL {
+            let bytes = IconAssets
+                .load(icon.asset_path())
+                .unwrap()
+                .expect("embedded Material Symbol SVG must exist");
+            assert!(bytes.starts_with(b"<svg"));
         }
+        let mut menu = HeaderMenuState::default();
+        assert!(!menu.is_expanded());
+        menu.toggle();
+        assert!(menu.is_expanded());
+        assert_eq!(menu.active_group, None);
+        menu.hover_group(1);
+        assert_eq!(menu.active_group, None);
+        menu.toggle_group(0);
+        assert_eq!(menu.active_group, Some(0));
+        menu.hover_group(1);
+        assert_eq!(menu.active_group, Some(1));
+        menu.dismiss();
+        assert!(!menu.is_expanded());
+        assert_eq!(menu.active_group, None);
     }
 }

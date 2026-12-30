@@ -1,12 +1,15 @@
-//! Crisp procedural 16×16 vector icons drawn via GPUI `PathBuilder`.
+//! Shared Material Symbols Rounded vector icons for Baby Dragon desktop apps.
 //!
-//! Zero external SVG files or icon fonts required; every icon scales cleanly on
-//! HiDPI displays and honors semantic `bd-theme::Role` colors.
+//! Icons are sourced from Google Material Symbols Rounded (Apache License 2.0;
+//! see `assets/icons/material-symbols/LICENSE`) and embedded directly via
+//! [`IconAssets`] so every app using [`crate::application`] renders crisp,
+//! theme-tinted SVGs at any DPI without runtime asset path dependencies.
 use crate::theme::color;
 use bd_theme::Role;
-use gpui::{Div, Stateful, canvas, point, prelude::*, px};
+use gpui::{AssetSource, Div, Result, SharedString, Stateful, prelude::*, px};
+use std::borrow::Cow;
 
-/// Built-in vector icons for Baby Dragon desktop applications.
+/// Built-in Material Symbols Rounded icons for Baby Dragon desktop applications.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Icon {
     /// Hamburger menu / palette.
@@ -63,128 +66,289 @@ pub enum Icon {
     Network,
     /// Window restore.
     Restore,
+    /// Application launcher grid.
+    Apps,
+    /// Calendar date view.
+    Calendar,
+    /// Power / shutdown control.
+    Power,
+    /// Bluetooth connectivity.
+    Bluetooth,
+    /// Battery level indicator.
+    Battery,
+    /// Vertical overflow menu.
+    MoreVert,
+    /// Lock screen / security.
+    Lock,
+    /// Media play.
+    Play,
+    /// Media pause.
+    Pause,
+    /// Grid layout view.
+    GridView,
+    /// List layout view.
+    ViewList,
+    /// Skip to previous track.
+    SkipPrevious,
+    /// Skip to next track.
+    SkipNext,
+    /// Shuffle playback order.
+    Shuffle,
+    /// Repeat queue or playlist.
+    Repeat,
+    /// Repeat single track.
+    RepeatOne,
+    /// Navigate up one level.
+    ArrowUp,
+    /// Create a new folder.
+    NewFolder,
+    /// Home directory.
+    Home,
+    /// Document / text file.
+    Document,
+    /// Downloads folder.
+    Download,
+    /// Image / pictures.
+    Image,
+    /// Music / audio.
+    Music,
+    /// Storage drive / root volume.
+    HardDrive,
+    /// Saved bookmark.
+    Bookmark,
+    /// Trash / delete.
+    Trash,
+    /// Right chevron indicating further choices.
+    ChevronRight,
 }
 
 impl Icon {
-    /// Polylines in a normalized 16×16 logical coordinate box.
-    pub(crate) fn strokes(self) -> &'static [&'static [u8]] {
-        const BOX: &[u8] = &[1, 2, 15, 2, 15, 14, 1, 14, 1, 2];
+    /// Complete list of built-in icons.
+    pub const ALL: [Self; 54] = [
+        Self::Menu,
+        Self::Files,
+        Self::PanelLeft,
+        Self::PanelRight,
+        Self::Git,
+        Self::Review,
+        Self::Preview,
+        Self::Mic,
+        Self::Settings,
+        Self::Search,
+        Self::Plus,
+        Self::Minus,
+        Self::Refresh,
+        Self::Expand,
+        Self::Focus,
+        Self::Send,
+        Self::Back,
+        Self::Sparkle,
+        Self::Check,
+        Self::Close,
+        Self::Minimize,
+        Self::Maximize,
+        Self::Bell,
+        Self::Speaker,
+        Self::SpeakerMuted,
+        Self::Network,
+        Self::Restore,
+        Self::Apps,
+        Self::Calendar,
+        Self::Power,
+        Self::Bluetooth,
+        Self::Battery,
+        Self::MoreVert,
+        Self::Lock,
+        Self::Play,
+        Self::Pause,
+        Self::GridView,
+        Self::ViewList,
+        Self::SkipPrevious,
+        Self::SkipNext,
+        Self::Shuffle,
+        Self::Repeat,
+        Self::RepeatOne,
+        Self::ArrowUp,
+        Self::NewFolder,
+        Self::Home,
+        Self::Document,
+        Self::Download,
+        Self::Image,
+        Self::Music,
+        Self::HardDrive,
+        Self::Bookmark,
+        Self::Trash,
+        Self::ChevronRight,
+    ];
+
+    /// Embedded GPUI asset path for this icon's Material Symbols Rounded SVG.
+    pub const fn asset_path(self) -> &'static str {
         match self {
-            Self::Menu => &[&[2, 4, 14, 4], &[2, 8, 14, 8], &[2, 12, 14, 12]],
-            Self::Files => &[&[2, 13, 2, 3, 6, 3, 8, 5, 14, 5, 14, 13, 2, 13]],
-            Self::PanelLeft => &[BOX, &[6, 2, 6, 14]],
-            Self::PanelRight => &[BOX, &[10, 2, 10, 14]],
-            Self::Git => &[
-                &[4, 3, 4, 13],
-                &[4, 10, 12, 6, 12, 3],
-                &[2, 1, 6, 1, 6, 4, 2, 4, 2, 1],
-                &[10, 1, 14, 1, 14, 4, 10, 4, 10, 1],
-                &[2, 12, 6, 12, 6, 15, 2, 15, 2, 12],
-            ],
-            Self::Review => &[
-                &[2, 2, 13, 2, 13, 6],
-                &[2, 2, 2, 14, 8, 14],
-                &[5, 6, 9, 6],
-                &[7, 10, 10, 13, 15, 7],
-            ],
-            Self::Preview => &[
-                &[1, 8, 5, 4, 11, 4, 15, 8, 11, 12, 5, 12, 1, 8],
-                &[7, 7, 9, 7, 9, 9, 7, 9, 7, 7],
-            ],
-            Self::Mic => &[
-                &[6, 2, 10, 2, 10, 9, 6, 9, 6, 2],
-                &[4, 8, 4, 10, 6, 12, 10, 12, 12, 10, 12, 8],
-                &[8, 12, 8, 15],
-                &[5, 15, 11, 15],
-            ],
-            Self::Settings => &[
-                &[6, 3, 10, 3, 13, 6, 13, 10, 10, 13, 6, 13, 3, 10, 3, 6, 6, 3],
-                &[7, 7, 9, 7, 9, 9, 7, 9, 7, 7],
-            ],
-            Self::Search => &[
-                &[3, 7, 5, 3, 9, 3, 11, 7, 9, 11, 5, 11, 3, 7],
-                &[10, 10, 14, 14],
-            ],
-            Self::Plus => &[&[2, 8, 14, 8], &[8, 2, 8, 14]],
-            Self::Minus => &[&[3, 8, 13, 8]],
-            Self::Refresh => &[
-                &[13, 6, 11, 3, 6, 3, 3, 6, 3, 10, 6, 13, 11, 13, 13, 10],
-                &[10, 6, 13, 6, 13, 3],
-            ],
-            Self::Expand => &[
-                &[2, 8, 2, 14, 8, 14],
-                &[8, 2, 14, 2, 14, 8],
-                &[2, 14, 14, 2],
-            ],
-            Self::Focus => &[
-                &[1, 5, 5, 5, 5, 1],
-                &[11, 1, 11, 5, 15, 5],
-                &[15, 11, 11, 11, 11, 15],
-                &[5, 15, 5, 11, 1, 11],
-            ],
-            Self::Send => &[&[2, 8, 8, 2, 14, 8], &[8, 2, 8, 15]],
-            Self::Back => &[&[7, 2, 1, 8, 7, 14], &[1, 8, 15, 8]],
-            Self::Sparkle => &[&[8, 1, 10, 6, 15, 8, 10, 10, 8, 15, 6, 10, 1, 8, 6, 6, 8, 1]],
-            Self::Check => &[&[2, 8, 6, 12, 14, 4]],
-            Self::Close => &[&[3, 3, 13, 13], &[13, 3, 3, 13]],
-            Self::Minimize => &[&[3, 9, 13, 9]],
-            Self::Maximize => &[&[3, 3, 13, 3, 13, 13, 3, 13, 3, 3]],
-            Self::Bell => &[
-                &[
-                    3, 11, 4, 9, 4, 6, 5, 4, 8, 2, 11, 4, 12, 6, 12, 9, 13, 11, 3, 11,
-                ],
-                &[6, 13, 8, 15, 10, 13],
-            ],
-            Self::Speaker => &[
-                &[2, 6, 5, 6, 9, 3, 9, 13, 5, 10, 2, 10, 2, 6],
-                &[11, 5, 13, 8, 11, 11],
-                &[13, 3, 15, 8, 13, 13],
-            ],
-            Self::SpeakerMuted => &[
-                &[2, 6, 5, 6, 9, 3, 9, 13, 5, 10, 2, 10, 2, 6],
-                &[11, 6, 15, 10],
-                &[15, 6, 11, 10],
-            ],
-            Self::Network => &[
-                &[1, 5, 4, 3, 8, 2, 12, 3, 15, 5],
-                &[4, 8, 8, 6, 12, 8],
-                &[6, 11, 8, 10, 10, 11],
-                &[8, 13, 8, 14],
-            ],
-            Self::Restore => &[
-                &[2, 5, 11, 5, 11, 14, 2, 14, 2, 5],
-                &[5, 5, 5, 2, 14, 2, 14, 11, 11, 11],
-            ],
+            Self::Menu => "icons/material-symbols/menu.svg",
+            Self::Files => "icons/material-symbols/folder.svg",
+            Self::PanelLeft => "icons/material-symbols/left_panel_open.svg",
+            Self::PanelRight => "icons/material-symbols/right_panel_open.svg",
+            Self::Git => "icons/material-symbols/fork_right.svg",
+            Self::Review => "icons/material-symbols/fact_check.svg",
+            Self::Preview => "icons/material-symbols/visibility.svg",
+            Self::Mic => "icons/material-symbols/mic.svg",
+            Self::Settings => "icons/material-symbols/settings.svg",
+            Self::Search => "icons/material-symbols/search.svg",
+            Self::Plus => "icons/material-symbols/add.svg",
+            Self::Minus => "icons/material-symbols/remove.svg",
+            Self::Refresh => "icons/material-symbols/refresh.svg",
+            Self::Expand => "icons/material-symbols/open_in_full.svg",
+            Self::Focus => "icons/material-symbols/fullscreen.svg",
+            Self::Send => "icons/material-symbols/send.svg",
+            Self::Back => "icons/material-symbols/arrow_back.svg",
+            Self::Sparkle => "icons/material-symbols/auto_awesome.svg",
+            Self::Check => "icons/material-symbols/check.svg",
+            Self::Close => "icons/material-symbols/close.svg",
+            Self::Minimize => "icons/material-symbols/minimize.svg",
+            Self::Maximize => "icons/material-symbols/crop_square.svg",
+            Self::Bell => "icons/material-symbols/notifications.svg",
+            Self::Speaker => "icons/material-symbols/volume_up.svg",
+            Self::SpeakerMuted => "icons/material-symbols/volume_off.svg",
+            Self::Network => "icons/material-symbols/wifi.svg",
+            Self::Restore => "icons/material-symbols/filter_none.svg",
+            Self::Apps => "icons/material-symbols/apps.svg",
+            Self::Calendar => "icons/material-symbols/calendar_today.svg",
+            Self::Power => "icons/material-symbols/power_settings_new.svg",
+            Self::Bluetooth => "icons/material-symbols/bluetooth.svg",
+            Self::Battery => "icons/material-symbols/battery_5_bar.svg",
+            Self::MoreVert => "icons/material-symbols/more_vert.svg",
+            Self::Lock => "icons/material-symbols/lock.svg",
+            Self::Play => "icons/material-symbols/play_arrow.svg",
+            Self::Pause => "icons/material-symbols/pause.svg",
+            Self::GridView => "icons/material-symbols/grid_view.svg",
+            Self::ViewList => "icons/material-symbols/view_list.svg",
+            Self::SkipPrevious => "icons/material-symbols/skip_previous.svg",
+            Self::SkipNext => "icons/material-symbols/skip_next.svg",
+            Self::Shuffle => "icons/material-symbols/shuffle.svg",
+            Self::Repeat => "icons/material-symbols/repeat.svg",
+            Self::RepeatOne => "icons/material-symbols/repeat_one.svg",
+            Self::ArrowUp => "icons/material-symbols/arrow_upward.svg",
+            Self::NewFolder => "icons/material-symbols/create_new_folder.svg",
+            Self::Home => "icons/material-symbols/home.svg",
+            Self::Document => "icons/material-symbols/description.svg",
+            Self::Download => "icons/material-symbols/download.svg",
+            Self::Image => "icons/material-symbols/image.svg",
+            Self::Music => "icons/material-symbols/music_note.svg",
+            Self::HardDrive => "icons/material-symbols/hard_drive.svg",
+            Self::Bookmark => "icons/material-symbols/bookmark.svg",
+            Self::Trash => "icons/material-symbols/delete.svg",
+            Self::ChevronRight => "icons/material-symbols/chevron_right.svg",
+        }
+    }
+
+    /// Raw SVG bytes for this icon.
+    pub const fn svg_bytes(self) -> &'static [u8] {
+        match self {
+            Self::Menu => include_bytes!("../assets/icons/material-symbols/menu.svg"),
+            Self::Files => include_bytes!("../assets/icons/material-symbols/folder.svg"),
+            Self::PanelLeft => {
+                include_bytes!("../assets/icons/material-symbols/left_panel_open.svg")
+            }
+            Self::PanelRight => {
+                include_bytes!("../assets/icons/material-symbols/right_panel_open.svg")
+            }
+            Self::Git => include_bytes!("../assets/icons/material-symbols/fork_right.svg"),
+            Self::Review => include_bytes!("../assets/icons/material-symbols/fact_check.svg"),
+            Self::Preview => include_bytes!("../assets/icons/material-symbols/visibility.svg"),
+            Self::Mic => include_bytes!("../assets/icons/material-symbols/mic.svg"),
+            Self::Settings => include_bytes!("../assets/icons/material-symbols/settings.svg"),
+            Self::Search => include_bytes!("../assets/icons/material-symbols/search.svg"),
+            Self::Plus => include_bytes!("../assets/icons/material-symbols/add.svg"),
+            Self::Minus => include_bytes!("../assets/icons/material-symbols/remove.svg"),
+            Self::Refresh => include_bytes!("../assets/icons/material-symbols/refresh.svg"),
+            Self::Expand => include_bytes!("../assets/icons/material-symbols/open_in_full.svg"),
+            Self::Focus => include_bytes!("../assets/icons/material-symbols/fullscreen.svg"),
+            Self::Send => include_bytes!("../assets/icons/material-symbols/send.svg"),
+            Self::Back => include_bytes!("../assets/icons/material-symbols/arrow_back.svg"),
+            Self::Sparkle => include_bytes!("../assets/icons/material-symbols/auto_awesome.svg"),
+            Self::Check => include_bytes!("../assets/icons/material-symbols/check.svg"),
+            Self::Close => include_bytes!("../assets/icons/material-symbols/close.svg"),
+            Self::Minimize => include_bytes!("../assets/icons/material-symbols/minimize.svg"),
+            Self::Maximize => include_bytes!("../assets/icons/material-symbols/crop_square.svg"),
+            Self::Bell => include_bytes!("../assets/icons/material-symbols/notifications.svg"),
+            Self::Speaker => include_bytes!("../assets/icons/material-symbols/volume_up.svg"),
+            Self::SpeakerMuted => include_bytes!("../assets/icons/material-symbols/volume_off.svg"),
+            Self::Network => include_bytes!("../assets/icons/material-symbols/wifi.svg"),
+            Self::Restore => include_bytes!("../assets/icons/material-symbols/filter_none.svg"),
+            Self::Apps => include_bytes!("../assets/icons/material-symbols/apps.svg"),
+            Self::Calendar => include_bytes!("../assets/icons/material-symbols/calendar_today.svg"),
+            Self::Power => {
+                include_bytes!("../assets/icons/material-symbols/power_settings_new.svg")
+            }
+            Self::Bluetooth => include_bytes!("../assets/icons/material-symbols/bluetooth.svg"),
+            Self::Battery => include_bytes!("../assets/icons/material-symbols/battery_5_bar.svg"),
+            Self::MoreVert => include_bytes!("../assets/icons/material-symbols/more_vert.svg"),
+            Self::Lock => include_bytes!("../assets/icons/material-symbols/lock.svg"),
+            Self::Play => include_bytes!("../assets/icons/material-symbols/play_arrow.svg"),
+            Self::Pause => include_bytes!("../assets/icons/material-symbols/pause.svg"),
+            Self::GridView => include_bytes!("../assets/icons/material-symbols/grid_view.svg"),
+            Self::ViewList => include_bytes!("../assets/icons/material-symbols/view_list.svg"),
+            Self::SkipPrevious => {
+                include_bytes!("../assets/icons/material-symbols/skip_previous.svg")
+            }
+            Self::SkipNext => include_bytes!("../assets/icons/material-symbols/skip_next.svg"),
+            Self::Shuffle => include_bytes!("../assets/icons/material-symbols/shuffle.svg"),
+            Self::Repeat => include_bytes!("../assets/icons/material-symbols/repeat.svg"),
+            Self::RepeatOne => include_bytes!("../assets/icons/material-symbols/repeat_one.svg"),
+            Self::ArrowUp => include_bytes!("../assets/icons/material-symbols/arrow_upward.svg"),
+            Self::NewFolder => {
+                include_bytes!("../assets/icons/material-symbols/create_new_folder.svg")
+            }
+            Self::Home => include_bytes!("../assets/icons/material-symbols/home.svg"),
+            Self::Document => include_bytes!("../assets/icons/material-symbols/description.svg"),
+            Self::Download => include_bytes!("../assets/icons/material-symbols/download.svg"),
+            Self::Image => include_bytes!("../assets/icons/material-symbols/image.svg"),
+            Self::Music => include_bytes!("../assets/icons/material-symbols/music_note.svg"),
+            Self::HardDrive => include_bytes!("../assets/icons/material-symbols/hard_drive.svg"),
+            Self::Bookmark => include_bytes!("../assets/icons/material-symbols/bookmark.svg"),
+            Self::Trash => include_bytes!("../assets/icons/material-symbols/delete.svg"),
+            Self::ChevronRight => {
+                include_bytes!("../assets/icons/material-symbols/chevron_right.svg")
+            }
+        }
+    }
+
+    fn svg_bytes_for_path(path: &str) -> Option<&'static [u8]> {
+        Self::ALL
+            .into_iter()
+            .find(|icon| icon.asset_path() == path)
+            .map(Self::svg_bytes)
+    }
+}
+
+/// Embedded GPUI [`AssetSource`] serving Material Symbols Rounded SVGs.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct IconAssets;
+
+impl AssetSource for IconAssets {
+    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        Ok(Icon::svg_bytes_for_path(path).map(Cow::Borrowed))
+    }
+
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        if path.is_empty() || path == "icons/material-symbols" {
+            Ok(Icon::ALL
+                .into_iter()
+                .map(|icon| SharedString::from(icon.asset_path()))
+                .collect())
+        } else {
+            Ok(Vec::new())
         }
     }
 }
 
-/// Render a standalone procedural vector [`Icon`] at `size_px` using `role`.
+/// Render a Material Symbols Rounded [`Icon`] at `size_px` using `role`.
 pub fn icon_view(icon: Icon, size_px: f32, role: Role) -> impl IntoElement {
-    let strokes = icon.strokes();
-    let scale = size_px / 16.0;
-    let stroke_w = (1.35 * scale).max(1.0);
-    canvas(
-        |_, _, _| (),
-        move |bounds, _, window, _| {
-            for line in strokes {
-                let mut path = gpui::PathBuilder::stroke(px(stroke_w));
-                for (i, pair) in line.as_chunks::<2>().0.iter().enumerate() {
-                    let at = bounds.origin
-                        + point(px(pair[0] as f32 * scale), px(pair[1] as f32 * scale));
-                    if i == 0 {
-                        path.move_to(at);
-                    } else {
-                        path.line_to(at);
-                    }
-                }
-                if let Ok(built) = path.build() {
-                    window.paint_path(built, color(role));
-                }
-            }
-        },
-    )
-    .size(px(size_px))
+    gpui::svg()
+        .path(icon.asset_path())
+        .size(px(size_px))
+        .flex_none()
+        .text_color(color(role))
 }
 
 /// Compact accessible icon button with hover tooltip and active selection state.
@@ -195,5 +359,5 @@ pub fn icon_button(
     selected: bool,
 ) -> Stateful<Div> {
     let role = if selected { Role::Accent } else { Role::Muted };
-    crate::controls::tool(id, hint, selected, icon_view(icon, 16., role))
+    crate::controls::tool(id, hint, selected, icon_view(icon, 18., role))
 }
