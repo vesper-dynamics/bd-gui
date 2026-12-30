@@ -50,3 +50,14 @@ passed. Edit and Files adopt it with actual private nested renders.
 ## 2026-12-30 · Common motion foundation
 
 `bd_gui::motion` owns short control, entry, exit and island-morph duration tokens and a pure monotonic retargetable MotionValue. Retargeting starts at the visible position and carries bounded velocity; settled values are exact, unchanged targets do not restart and invalid values cannot poison layout. Consumers request frames only while moving and snap for reduced motion. The Split shell consumes the same primitive for information and playback minis. No dependencies added. Full strict check passed 17 unit tests and all private headless foundation, accessibility/interaction, theme and document renders.
+
+## 2026-12-30 · Common contextual media controls
+
+`media_controls` provides semantic solid islands and labelled rounded
+transport buttons, including a clear accent primary action. ContextChrome
+uses the shared interruptible MotionValue to pin, fade and reveal transient
+controls and respects reduced motion. Added two embedded Apache-licensed
+Material Symbols for ten-second seek. Both video and player adopt the same
+vocabulary; no media engine, backend dependency or app-specific storage logic
+is introduced in the shared GUI. Strict checks passed 18 unit tests and
+all private headless foundations.

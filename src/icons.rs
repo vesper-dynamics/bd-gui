@@ -88,6 +88,10 @@ pub enum Icon {
     GridView,
     /// List layout view.
     ViewList,
+    /// Seek ten seconds backward.
+    Replay10,
+    /// Seek ten seconds forward.
+    Forward10,
     /// Skip to previous track.
     SkipPrevious,
     /// Skip to next track.
@@ -124,7 +128,7 @@ pub enum Icon {
 
 impl Icon {
     /// Complete list of built-in icons.
-    pub const ALL: [Self; 54] = [
+    pub const ALL: [Self; 56] = [
         Self::Menu,
         Self::Files,
         Self::PanelLeft,
@@ -163,6 +167,8 @@ impl Icon {
         Self::Pause,
         Self::GridView,
         Self::ViewList,
+        Self::Replay10,
+        Self::Forward10,
         Self::SkipPrevious,
         Self::SkipNext,
         Self::Shuffle,
@@ -222,6 +228,8 @@ impl Icon {
             Self::Pause => "icons/material-symbols/pause.svg",
             Self::GridView => "icons/material-symbols/grid_view.svg",
             Self::ViewList => "icons/material-symbols/view_list.svg",
+            Self::Replay10 => "icons/material-symbols/replay_10.svg",
+            Self::Forward10 => "icons/material-symbols/forward_10.svg",
             Self::SkipPrevious => "icons/material-symbols/skip_previous.svg",
             Self::SkipNext => "icons/material-symbols/skip_next.svg",
             Self::Shuffle => "icons/material-symbols/shuffle.svg",
@@ -288,6 +296,8 @@ impl Icon {
             Self::Pause => include_bytes!("../assets/icons/material-symbols/pause.svg"),
             Self::GridView => include_bytes!("../assets/icons/material-symbols/grid_view.svg"),
             Self::ViewList => include_bytes!("../assets/icons/material-symbols/view_list.svg"),
+            Self::Replay10 => include_bytes!("../assets/icons/material-symbols/replay_10.svg"),
+            Self::Forward10 => include_bytes!("../assets/icons/material-symbols/forward_10.svg"),
             Self::SkipPrevious => {
                 include_bytes!("../assets/icons/material-symbols/skip_previous.svg")
             }

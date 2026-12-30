@@ -10,6 +10,7 @@ pub mod drag;
 pub mod icons;
 pub mod interaction;
 pub mod layout;
+pub mod media_controls;
 pub mod motion;
 pub mod overlay;
 pub mod scrollbar;
