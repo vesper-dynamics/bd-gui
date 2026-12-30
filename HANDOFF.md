@@ -46,3 +46,7 @@ rather than adding a toolbar. `header_window_buttons` preserves native client
 window controls and delegates close policy to the host; `header_menu_right`
 aligns an app command menu immediately before them. Shared strict checks
 passed. Edit and Files adopt it with actual private nested renders.
+
+## 2026-12-30 · Common motion foundation
+
+`bd_gui::motion` owns short control, entry, exit and island-morph duration tokens and a pure monotonic retargetable MotionValue. Retargeting starts at the visible position and carries bounded velocity; settled values are exact, unchanged targets do not restart and invalid values cannot poison layout. Consumers request frames only while moving and snap for reduced motion. The Split shell consumes the same primitive for information and playback minis. No dependencies added. Full strict check passed 17 unit tests and all private headless foundation, accessibility/interaction, theme and document renders.
