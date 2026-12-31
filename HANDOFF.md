@@ -61,3 +61,13 @@ Material Symbols for ten-second seek. Both video and player adopt the same
 vocabulary; no media engine, backend dependency or app-specific storage logic
 is introduced in the shared GUI. Strict checks passed 18 unit tests and
 all private headless foundations.
+
+## 2026-12-31 · Product palette fallback
+
+The Dragon desktop palette provides black surfaces, deep blood-red focus
+and readable red ink with separate success, warning and error roles. In a
+Baby Dragon session, all theme-sync clients use the shared product fallback
+when no choice exists. Explicit saved choices and process-local previews
+retain priority; standalone clients may retain their own fallback. Existing
+theme IDs and values are unchanged. Strict contrast tests, default/no-write
+and explicit-choice tests, and the private headless theme checks pass.

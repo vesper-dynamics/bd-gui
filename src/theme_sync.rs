@@ -127,13 +127,32 @@ impl Broker {
     }
 }
 
-/// Begin watching the user's shared settings file. Missing settings do not
+fn session_fallback(
+    fallback: DesktopTheme,
+    current: Option<&str>,
+    session: Option<&str>,
+) -> DesktopTheme {
+    if current == Some("BabyDragon") || session == Some("baby-dragon") {
+        desktop(Theme::PRODUCT_DEFAULT)
+    } else {
+        fallback
+    }
+}
+
+/// Begin watching the user's shared settings file. A Baby Dragon desktop
+/// session has one product fallback; standalone callers retain their own
+/// local fallback. Missing settings do not
 /// create a file or reset a local default. An explicit preview only changes
 /// this process initially; the next shared palette change is still followed.
 pub fn start_theme_sync(cx: &mut App, fallback: DesktopTheme, preview: Option<DesktopTheme>) {
     if cx.has_global::<Broker>() {
         return;
     }
+    let fallback = session_fallback(
+        fallback,
+        std::env::var("XDG_CURRENT_DESKTOP").ok().as_deref(),
+        std::env::var("XDG_SESSION_DESKTOP").ok().as_deref(),
+    );
     if let Some(store) = ThemeStore::user() {
         start_with_store(cx, store, fallback, preview);
     } else {
@@ -241,6 +260,36 @@ mod tests {
         }
         panic!("Theme sync timed out");
     }
+    #[test]
+    fn product_session_default_leaves_explicit_preferences_and_preview_intact() {
+        let dir = std::env::temp_dir().join(format!("bd-theme-default-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let store = ThemeStore::at(dir.join("settings.json"));
+        let fallback = session_fallback(DesktopTheme::Vesper, Some("BabyDragon"), None);
+        assert_eq!(fallback, DesktopTheme::Dragon);
+        assert_eq!(
+            session_fallback(DesktopTheme::Dawn, None, Some("baby-dragon")),
+            fallback
+        );
+        assert_eq!(
+            session_fallback(DesktopTheme::Vesper, Some("KDE"), None),
+            DesktopTheme::Vesper
+        );
+        let broker = Broker::new(store.clone(), fallback, None).unwrap();
+        assert_eq!(broker.snapshot().theme, DesktopTheme::Dragon);
+        assert!(!store.path().exists());
+        store.write(Theme::Dark).unwrap();
+        let explicit = Broker::new(store.clone(), fallback, None).unwrap();
+        assert_eq!(explicit.snapshot().theme, DesktopTheme::Dark);
+        let preview = Broker::new(store.clone(), fallback, Some(DesktopTheme::Light)).unwrap();
+        assert_eq!(preview.snapshot().theme, DesktopTheme::Light);
+        assert_eq!(store.read().unwrap(), Some(Theme::Dark));
+        drop(broker);
+        drop(explicit);
+        drop(preview);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn independent_workers_follow_only_valid_explicit_changes() {
         let dir = std::env::temp_dir().join(format!("bd-theme-broker-{}", std::process::id()));

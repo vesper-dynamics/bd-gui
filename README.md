@@ -52,7 +52,7 @@ Call `application()` on the main thread and await GPUI's window creation task. T
 
 ## Appearance
 
-Twelve desktop themes: Vesper, Obsidian, Dawn, Aurora, Ember, Matrix, Ocean, Forest, Rose, Solar, Arctic and Midnight. Use `DesktopTheme::ALL` to enumerate choices, `id()` for stable persistence and `label()` for display. `next()` cycles the list. Added palettes use shared semantic colors with softly tinted desktop surfaces. Hosts own persistence and redraw.
+Fifteen desktop themes: Dragon (black and blood red), Dark, Light, Vesper, Obsidian, Dawn, Aurora, Ember, Matrix, Ocean, Forest, Rose, Solar, Arctic and Midnight. Dragon is the Baby Dragon session default, while saved and preview choices retain priority. Use `DesktopTheme::ALL` to enumerate choices, `id()` for stable persistence and `label()` for display. `next()` cycles the list. Added palettes use shared semantic colors with softly tinted desktop surfaces. Hosts own persistence and redraw.
 
 ## Interaction reference
 

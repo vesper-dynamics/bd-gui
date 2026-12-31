@@ -76,8 +76,10 @@ pub fn scale_font(px: Pixels) -> Pixels {
 /// Curated desktop color themes sharing `bd-theme::Role` semantics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DesktopTheme {
-    /// Neutral Material-inspired dark palette (default product appearance).
+    /// Baby Dragon black surfaces with a blood-red accent.
     #[default]
+    Dragon,
+    /// Neutral Material-inspired dark palette.
     Dark,
     /// Neutral Material-inspired light palette for bright workspaces.
     Light,
@@ -148,7 +150,8 @@ pub struct Palette {
 
 impl DesktopTheme {
     /// Stable chooser ordering; persist the string identifier rather than an enum index.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
+        Self::Dragon,
         Self::Dark,
         Self::Light,
         Self::Vesper,
@@ -168,6 +171,7 @@ impl DesktopTheme {
     /// Stable identifier for a host's saved appearance settings.
     pub const fn id(self) -> &'static str {
         match self {
+            Self::Dragon => "dragon",
             Self::Dark => "dark",
             Self::Light => "light",
             Self::Vesper => "vesper",
@@ -188,6 +192,7 @@ impl DesktopTheme {
     /// Human-readable label for theme pickers.
     pub const fn label(self) -> &'static str {
         match self {
+            Self::Dragon => "Dragon",
             Self::Dark => "Dark",
             Self::Light => "Light",
             Self::Vesper => "Vesper",
@@ -220,6 +225,25 @@ impl DesktopTheme {
     /// Resolve this theme into concrete GPUI [`Hsla`] colors.
     pub fn palette(self) -> Palette {
         match self {
+            Self::Dragon => Palette {
+                canvas: rgb(0x090708).into(),
+                panel: rgb(0x130c0e).into(),
+                raised: rgb(0x1e1014).into(),
+                hover: rgb(0x30171c).into(),
+                border: rgb(0x49252b).into(),
+                muted: rgb(0xbca6a9).into(),
+                focus: rgb(0x3e131b).into(),
+                accent: rgb(0xec737d).into(),
+                success: rgb(0x8bd9ae).into(),
+                alert: rgb(0xeab873).into(),
+                error: rgb(0xff9f9f).into(),
+                body: rgb(0xf5e9e9).into(),
+                diff_added_bg: rgb(0x10241b).into(),
+                diff_removed_bg: rgb(0x301417).into(),
+                diff_modified_bg: rgb(0x261b14).into(),
+                diff_added_inline: rgb(0x193a28).into(),
+                diff_removed_inline: rgb(0x4f1d24).into(),
+            },
             Self::Dark => Palette {
                 canvas: rgb(0x111318).into(),
                 panel: rgb(0x191c22).into(),
