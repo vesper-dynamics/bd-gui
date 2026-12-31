@@ -85,20 +85,31 @@ pub fn header_window_buttons(
     })
 }
 
-/// Trailing inset for a menu opened from the last app action before the
-/// window controls. Keeps it aligned with its originating button rather
-/// than the window close action.
-pub fn header_menu_right(window: &Window) -> gpui::Pixels {
-    if !matches!(
-        window.window_decorations(),
-        gpui::Decorations::Client { .. }
-    ) {
-        return px(8.);
-    }
-    let controls = window.window_controls();
-    let count = 1 + usize::from(controls.minimize) + usize::from(controls.maximize);
-    // 32px icon actions, 4px gap, 8px header inset.
-    px(8. + 36. * count as f32)
+/// Leading inset for a menu opened from an app action, given how many icon
+/// actions precede it. App actions lead the header and window controls trail
+/// it, so a menu drops directly below the button that opened it.
+pub fn header_menu_left(preceding_actions: usize) -> gpui::Pixels {
+    // 8px header inset, then 32px icon actions with 4px gaps.
+    px(8. + 36. * preceding_actions as f32)
+}
+
+/// Document or location text between the leading app actions and the trailing
+/// window controls. It fills the free space as a window drag area and drops
+/// the start of long text, keeping the end of a path visible.
+pub fn header_identity(text: impl Into<SharedString>, client_decorations: bool) -> Div {
+    drag_spacer(client_decorations)
+        .flex()
+        .items_center()
+        .px_2()
+        .child(
+            div()
+                .min_w(px(0.))
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis_start()
+                .text_color(color(Role::Body))
+                .child(text.into()),
+        )
 }
 
 /// State for an inline headerbar menu triggered by the hamburger (`Icon::Menu`) control.

@@ -43,8 +43,8 @@ the editor, Files and Control Center mapped in isolated ordinary windows.
 
 Unified 42px header contract: apps place useful actions/tabs in the titlebar
 rather than adding a toolbar. `header_window_buttons` preserves native client
-window controls and delegates close policy to the host; `header_menu_right`
-aligns an app command menu immediately before them. Shared strict checks
+window controls and delegates close policy to the host; `header_menu_left`
+opens an app command menu below its leading action. Shared strict checks
 passed. Edit and Files adopt it with actual private nested renders.
 
 ## 2026-12-30 · Common motion foundation
@@ -71,3 +71,12 @@ when no choice exists. Explicit saved choices and process-local previews
 retain priority; standalone clients may retain their own fallback. Existing
 theme IDs and values are unchanged. Strict contrast tests, default/no-write
 and explicit-choice tests, and the private headless theme checks pass.
+
+## 2026-12-31 · Leading actions, trailing window controls
+
+App actions now lead every header and minimize, maximize and close trail alone
+in Windows order. `header_identity` shows a path with its end kept visible and
+doubles as the drag area; `header_menu_left` replaces `header_menu_right`.
+Added original split-right and split-down symbols. There is deliberately no
+button-side setting yet. Synweft keeps its view switcher and right-panel toggle
+on the right, beside the surfaces they control.

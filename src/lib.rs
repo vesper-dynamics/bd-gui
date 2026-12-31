@@ -31,9 +31,9 @@ pub use controls::{
 pub use icons::{Icon, IconAssets, icon_button, icon_view};
 pub use layout::{
     HEADER_HEIGHT, HeaderMenuState, activity_rail, divider_h, divider_v, drag_spacer, empty_state,
-    header_menu_dropdown, header_menu_group_button, header_menu_right, header_window_buttons,
-    menu_value_row, pane_header, panel_widths, resize_grips, splitter_h, splitter_v,
-    titlebar_shell,
+    header_identity, header_menu_dropdown, header_menu_group_button, header_menu_left,
+    header_window_buttons, menu_value_row, pane_header, panel_widths, resize_grips, splitter_h,
+    splitter_v, titlebar_shell,
 };
 pub use overlay::{modal_backdrop, modal_card};
 pub use surface::{
@@ -122,6 +122,10 @@ mod tests {
                 .expect("embedded Material Symbol SVG must exist");
             assert!(bytes.starts_with(b"<svg"));
         }
+        assert_eq!(IconAssets.list("").unwrap().len(), Icon::ALL.len());
+        assert_eq!(IconAssets.list("icons/baby-dragon").unwrap().len(), 2);
+        assert_eq!(header_menu_left(0), px(8.));
+        assert_eq!(header_menu_left(1), px(44.));
         let mut menu = HeaderMenuState::default();
         assert!(!menu.is_expanded());
         menu.toggle();

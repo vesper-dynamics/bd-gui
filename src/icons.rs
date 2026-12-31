@@ -4,6 +4,7 @@
 //! see `assets/icons/material-symbols/LICENSE`) and embedded directly via
 //! [`IconAssets`] so every app using [`crate::application`] renders crisp,
 //! theme-tinted SVGs at any DPI without runtime asset path dependencies.
+//! The few original Baby Dragon symbols live in `assets/icons/baby-dragon`.
 use crate::theme::color;
 use bd_theme::Role;
 use gpui::{AssetSource, Div, Result, SharedString, Stateful, prelude::*, px};
@@ -124,11 +125,15 @@ pub enum Icon {
     Trash,
     /// Right chevron indicating further choices.
     ChevronRight,
+    /// Two panes side by side.
+    SplitRight,
+    /// Two panes stacked vertically.
+    SplitDown,
 }
 
 impl Icon {
     /// Complete list of built-in icons.
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 58] = [
         Self::Menu,
         Self::Files,
         Self::PanelLeft,
@@ -185,6 +190,8 @@ impl Icon {
         Self::Bookmark,
         Self::Trash,
         Self::ChevronRight,
+        Self::SplitRight,
+        Self::SplitDown,
     ];
 
     /// Embedded GPUI asset path for this icon's Material Symbols Rounded SVG.
@@ -246,6 +253,8 @@ impl Icon {
             Self::Bookmark => "icons/material-symbols/bookmark.svg",
             Self::Trash => "icons/material-symbols/delete.svg",
             Self::ChevronRight => "icons/material-symbols/chevron_right.svg",
+            Self::SplitRight => "icons/baby-dragon/split_right.svg",
+            Self::SplitDown => "icons/baby-dragon/split_down.svg",
         }
     }
 
@@ -320,6 +329,8 @@ impl Icon {
             Self::ChevronRight => {
                 include_bytes!("../assets/icons/material-symbols/chevron_right.svg")
             }
+            Self::SplitRight => include_bytes!("../assets/icons/baby-dragon/split_right.svg"),
+            Self::SplitDown => include_bytes!("../assets/icons/baby-dragon/split_down.svg"),
         }
     }
 
@@ -341,14 +352,18 @@ impl AssetSource for IconAssets {
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        if path.is_empty() || path == "icons/material-symbols" {
-            Ok(Icon::ALL
-                .into_iter()
-                .map(|icon| SharedString::from(icon.asset_path()))
-                .collect())
-        } else {
-            Ok(Vec::new())
-        }
+        let folder = path.trim_end_matches('/');
+        Ok(Icon::ALL
+            .into_iter()
+            .map(Icon::asset_path)
+            .filter(|asset| {
+                folder.is_empty()
+                    || asset
+                        .strip_prefix(folder)
+                        .is_some_and(|rest| rest.starts_with('/'))
+            })
+            .map(SharedString::from)
+            .collect())
     }
 }
 
