@@ -19,6 +19,7 @@ pub mod text_field;
 pub mod text_model;
 pub mod theme;
 pub mod theme_sync;
+pub mod tiles;
 
 pub use actions::{ActionAvailability, action_button, keyboard_group};
 pub use bd_theme::{Role, settings::FontScale};
@@ -49,6 +50,7 @@ pub use theme::{
 pub use theme_sync::{
     choose_shared_font_scale, choose_shared_theme, start_theme_sync, theme_sync_error,
 };
+pub use tiles::{note, slider, tile, tile_title};
 
 use gpui::{App, Bounds, WindowBounds, WindowOptions, px, size};
 
@@ -123,7 +125,7 @@ mod tests {
             assert!(bytes.starts_with(b"<svg"));
         }
         assert_eq!(IconAssets.list("").unwrap().len(), Icon::ALL.len());
-        assert_eq!(IconAssets.list("icons/baby-dragon").unwrap().len(), 2);
+        assert_eq!(IconAssets.list("icons/baby-dragon").unwrap().len(), 7);
         assert_eq!(header_menu_left(0), px(8.));
         assert_eq!(header_menu_left(1), px(44.));
         let mut menu = HeaderMenuState::default();

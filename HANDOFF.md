@@ -80,3 +80,10 @@ doubles as the drag area; `header_menu_left` replaces `header_menu_right`.
 Added original split-right and split-down symbols. There is deliberately no
 button-side setting yet. Synweft keeps its view switcher and right-panel toggle
 on the right, beside the surfaces they control.
+
+## 2026-12-31 · Shared tiles and slider
+
+`tiles` owns the quick settings look: `tile`, `tile_title`, `note` and
+`slider` (drag, keyboard, optional wheel). Quick settings and Settings both
+use it; change the look there, never in a copy. Five original symbols were
+added for Settings pages.

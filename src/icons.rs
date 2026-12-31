@@ -129,11 +129,21 @@ pub enum Icon {
     SplitRight,
     /// Two panes stacked vertically.
     SplitDown,
+    /// Light and dark appearance.
+    Contrast,
+    /// Display or screen.
+    Monitor,
+    /// Keyboard and shortcuts.
+    Keyboard,
+    /// Mouse and pointer.
+    Mouse,
+    /// Panel along the bottom edge.
+    PanelBottom,
 }
 
 impl Icon {
     /// Complete list of built-in icons.
-    pub const ALL: [Self; 58] = [
+    pub const ALL: [Self; 63] = [
         Self::Menu,
         Self::Files,
         Self::PanelLeft,
@@ -192,6 +202,11 @@ impl Icon {
         Self::ChevronRight,
         Self::SplitRight,
         Self::SplitDown,
+        Self::Contrast,
+        Self::Monitor,
+        Self::Keyboard,
+        Self::Mouse,
+        Self::PanelBottom,
     ];
 
     /// Embedded GPUI asset path for this icon's Material Symbols Rounded SVG.
@@ -255,6 +270,11 @@ impl Icon {
             Self::ChevronRight => "icons/material-symbols/chevron_right.svg",
             Self::SplitRight => "icons/baby-dragon/split_right.svg",
             Self::SplitDown => "icons/baby-dragon/split_down.svg",
+            Self::Contrast => "icons/baby-dragon/contrast.svg",
+            Self::Monitor => "icons/baby-dragon/monitor.svg",
+            Self::Keyboard => "icons/baby-dragon/keyboard.svg",
+            Self::Mouse => "icons/baby-dragon/mouse.svg",
+            Self::PanelBottom => "icons/baby-dragon/panel_bottom.svg",
         }
     }
 
@@ -331,6 +351,11 @@ impl Icon {
             }
             Self::SplitRight => include_bytes!("../assets/icons/baby-dragon/split_right.svg"),
             Self::SplitDown => include_bytes!("../assets/icons/baby-dragon/split_down.svg"),
+            Self::Contrast => include_bytes!("../assets/icons/baby-dragon/contrast.svg"),
+            Self::Monitor => include_bytes!("../assets/icons/baby-dragon/monitor.svg"),
+            Self::Keyboard => include_bytes!("../assets/icons/baby-dragon/keyboard.svg"),
+            Self::Mouse => include_bytes!("../assets/icons/baby-dragon/mouse.svg"),
+            Self::PanelBottom => include_bytes!("../assets/icons/baby-dragon/panel_bottom.svg"),
         }
     }
 
