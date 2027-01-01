@@ -13,6 +13,7 @@ pub mod layout;
 pub mod media_controls;
 pub mod motion;
 pub mod overlay;
+pub mod presence;
 pub mod scrollbar;
 pub mod surface;
 pub mod text_field;

@@ -9,6 +9,8 @@ Updated 2026-12-31.
 - Headers put app actions first and window buttons last, in Windows order.
 - `theme_sync` repaints every open app when the palette or font scale changes.
 - `motion` values can be redirected mid-flight and respect reduced motion.
+- `presence` opens and closes temporary windows, and turns around halfway. Close
+  them with `presence::dismiss`, never `remove_window`. The shell uses it.
 - Text supports input methods and accessibility, checked with a real AT-SPI client.
 
 ## Broken or untested
