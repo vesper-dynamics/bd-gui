@@ -60,8 +60,13 @@ fn id(window: &Window) -> WindowId {
 
 /// Whether this window is staying. One that never used [`present`] always is.
 pub fn is_open(window: &Window, cx: &App) -> bool {
+    is_window_id_open(id(window), cx)
+}
+
+/// Whether the window with `window_id` is staying rather than dismissing.
+pub(crate) fn is_window_id_open(window_id: WindowId, cx: &App) -> bool {
     cx.try_global::<Windows>()
-        .and_then(|windows| windows.0.get(&id(window)))
+        .and_then(|windows| windows.0.get(&window_id))
         .is_none_or(Presence::is_open)
 }
 

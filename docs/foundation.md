@@ -5,8 +5,9 @@ This is the development API checkpoint for Baby Dragon applications and a future
 | Contract | Owner | Use |
 | --- | --- | --- |
 | Semantic roles, palette and type tokens | `appearance/theme.rs`, `appearance/sync.rs` | Stable lowercase theme IDs, consistent colors and contrast-tested common text pairs. The broker syncs explicitly persisted typography; scaled text geometry is owned by shared controls, not arbitrary fixed app layout. |
-| Window identity and dimensions | `runtime/app.rs`, `runtime/surface/mod.rs` | Validated logical dimensions, app ID, minimum and frame policy; check negotiated decorations. |
-| Desktop layers | `runtime/surface/desktop.rs` | Explicit background, edge panel, passive notification and on-demand launcher requests; only an explicitly reserving panel reserves space. Never exclusive keyboard focus. |
+| Application & window lifecycle | `runtime/app.rs`, `runtime/surface/mod.rs` | `RuntimeApp` (`ShutdownPolicy`, automatic theme sync), validated `AppWindowSpec` (title, transparency, fullscreen, display), primary/secondary window opening and weak-entity close guards. |
+| Desktop layers & native surfaces | `runtime/surface/desktop.rs`, `runtime/lifecycle.rs` | Explicit background, full-span panel, centered dock, passive notification/edge overlay, detached popover and launcher requests with validated `LayerMargins` and `LayerKeyboard`, plus shared surface open/dismiss/toggle/input-region/painted-handoff helpers. |
+| Display integration | `runtime/display.rs` | Connected/primary/window `DisplayInfo`, logical bounds, available insets, scale factor, and bounds/display change observation. |
 | Parent-relative popup | `runtime/surface/popup.rs` | Native positioning and explicit input grab; open from triggering pointer-down for a menu grab. Handle native failure or render an in-window fallback. |
 | Action and keyboard traversal | `primitives/actions.rs`, `primitives/ui.rs` | `action_button`, `ActionAvailability`, `keyboard_group`: explicit callback, native keyboard click, focus styling and inactive controls without activation or tab stop. |
 | Native single-line field | `primitives/text_model.rs`, `components/text_field/` | Bounded Unicode model, native UTF-16 composition, selection/caret and clipboard; host observes committed values only and explicitly submits or persists. |

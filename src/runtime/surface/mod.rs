@@ -83,9 +83,14 @@ pub enum FrameStyle {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AppWindowSpec {
     app_id: String,
+    title: Option<String>,
     initial: LogicalSize,
     minimum: LogicalSize,
     frame: FrameStyle,
+    transparent: bool,
+    fullscreen: bool,
+    display: Option<DisplayId>,
+    resizable: bool,
 }
 
 impl AppWindowSpec {
@@ -103,9 +108,14 @@ impl AppWindowSpec {
         }
         Ok(Self {
             app_id,
+            title: None,
             initial,
             minimum,
             frame,
+            transparent: false,
+            fullscreen: false,
+            display: None,
+            resizable: true,
         })
     }
 
@@ -119,22 +129,68 @@ impl AppWindowSpec {
         )
     }
 
+    /// Set the initial window title applied when opened via [`crate::runtime::open_window`].
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Configured window title, if any.
+    pub fn title_str(&self) -> Option<&str> {
+        self.title.as_deref()
+    }
+
+    /// Request a transparent window background on Linux for client-decorated rounded frames.
+    pub const fn transparent(mut self, transparent: bool) -> Self {
+        self.transparent = transparent;
+        self
+    }
+
+    /// Request fullscreen initial bounds.
+    pub const fn fullscreen(mut self, fullscreen: bool) -> Self {
+        self.fullscreen = fullscreen;
+        self
+    }
+
+    /// Target a specific display when opening this window.
+    pub const fn display(mut self, display: DisplayId) -> Self {
+        self.display = Some(display);
+        self
+    }
+
+    /// Control whether the window can be resized by the user.
+    pub const fn resizable(mut self, resizable: bool) -> Self {
+        self.resizable = resizable;
+        self
+    }
+
     /// Build native options without opening or focusing any window.
     pub fn options(&self, cx: &App, display: Option<DisplayId>) -> WindowOptions {
+        let target_display = display.or(self.display);
+        let bounds = Bounds::centered(
+            target_display,
+            size(px(self.initial.width), px(self.initial.height)),
+            cx,
+        );
+        let window_bounds = if self.fullscreen {
+            WindowBounds::Fullscreen(bounds)
+        } else {
+            WindowBounds::Windowed(bounds)
+        };
         let mut options = WindowOptions {
             app_id: Some(self.app_id.clone()),
-            display_id: display,
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                display,
-                size(px(self.initial.width), px(self.initial.height)),
-                cx,
-            ))),
+            display_id: target_display,
+            window_bounds: Some(window_bounds),
             window_min_size: Some(size(px(self.minimum.width), px(self.minimum.height))),
+            is_resizable: self.resizable,
             ..Default::default()
         };
         #[cfg(target_os = "linux")]
         if self.frame == FrameStyle::Client {
             options.window_decorations = Some(gpui::WindowDecorations::Client);
+        }
+        if self.transparent {
+            crate::runtime::app::apply_transparent_background(&mut options);
         }
         options
     }
@@ -142,7 +198,7 @@ impl AppWindowSpec {
 
 mod desktop;
 mod popup;
-pub use desktop::{Corner, DesktopRole, DesktopSurface, Edge};
+pub use desktop::{Corner, DesktopRole, DesktopSurface, Edge, LayerKeyboard, LayerMargins};
 pub use popup::{PopupDirection, PopupInput, popup_options};
 
 #[cfg(test)]

@@ -48,10 +48,14 @@ pub use primitives::{
     keyboard_group, model, prelude,
 };
 pub use runtime::{
-    AppWindowSpec, Corner, DesktopRole, DesktopSurface, Edge, FrameStyle, LogicalSize,
-    PopupDirection, PopupInput, SurfaceError, application, apply_transparent_background,
-    client_window, headless_application, open_standard_window, popup_options, run_standard_window,
-    window_options,
+    AppWindowSpec, Corner, DesktopRole, DesktopSurface, DisplayId, DisplayInfo, Edge, FrameStyle,
+    LayerKeyboard, LayerMargins, LogicalSize, PopupDirection, PopupInput, RuntimeApp,
+    ShutdownPolicy, SurfaceError, after_painted, application, apply_transparent_background,
+    client_window, close_surface, dismiss_surface, displays, focus_surface, headless_application,
+    install_close_guard, is_fullscreen, is_surface_open, observe_display_changes,
+    open_standard_window, open_window, open_window_with_guard, popup_options, primary_display,
+    run_standard_window, set_input_bounds, set_pass_through, spawn_and_activate, toggle_fullscreen,
+    toggle_surface, window_display, window_options, window_scale_factor,
 };
 pub use surfaces::{
     HEADER_HEIGHT, HeaderMenuState, Island, IslandAlignment, IslandAnchor, IslandState,
