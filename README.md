@@ -44,7 +44,7 @@ New applications should start from [the foundation contract](docs/foundation.md)
 
 ## Build & verify
 
-Place `bd-theme` beside this checkout and run `./scripts/check` with Rust 1.100.1. Consumers include [Synweft](https://github.com/vesper-dynamics/synweft/blob/main/README.md) and [MP3 Diags](https://github.com/vesper-dynamics/bd-mp3diags/blob/main/README.md). Run `cargo run --locked --example gallery` or `cargo run --locked --example desktop_surface` to try the shared components.
+Place `bd-theme` beside this checkout and run `./scripts/check` with Rust 1.100.1. Consumers include [Edit](https://github.com/vesper-dynamics/bd-edit/blob/main/README.md) and [MP3 Diags](https://github.com/vesper-dynamics/bd-mp3diags/blob/main/README.md). Run `cargo run --locked --example gallery` or `cargo run --locked --example desktop_surface` to try the shared components.
 
 ## Boundary
 
