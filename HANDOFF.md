@@ -11,6 +11,7 @@ Updated 2026-12-31.
 - `motion` values can be redirected mid-flight and respect reduced motion.
 - `presence` opens and closes temporary windows, and turns around halfway. Close
   them with `presence::dismiss`, never `remove_window`. The shell uses it.
+- DocumentField exposes source viewport position and logical-line scrolling for linked preview.
 - Text supports input methods and accessibility, checked with a real AT-SPI client.
 
 ## Broken or untested

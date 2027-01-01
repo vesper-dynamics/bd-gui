@@ -56,6 +56,26 @@ impl DocumentField {
     pub fn selection(&self) -> Selection {
         self.session.selection()
     }
+    /// Source byte anchoring the viewport or the caret while following edits.
+    pub fn viewport_anchor(&self) -> usize {
+        let snap = self.snapshot();
+        if self.follow {
+            self.selection().head
+        } else {
+            snap.offset(self.first.min(snap.lines().saturating_sub(1)))
+                .unwrap_or(0)
+        }
+    }
+    /// Scroll to a logical line without changing the selection or document.
+    pub fn scroll_to_line(&mut self, line: usize, cx: &mut Context<Self>) {
+        let first = line.min(self.snapshot().lines().saturating_sub(1));
+        if self.first != first || self.follow {
+            self.first = first;
+            self.follow = false;
+            self.geometry = None;
+            cx.notify();
+        }
+    }
     /// Safely select an exact range from a current snapshot; do not split graphemes.
     pub fn select_range(
         &mut self,
