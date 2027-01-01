@@ -3,6 +3,7 @@
 
 mod a11y_text;
 pub mod actions;
+pub mod app;
 pub mod controls;
 #[cfg(feature = "document")]
 pub mod document;
@@ -22,8 +23,12 @@ pub mod text_model;
 pub mod theme;
 pub mod theme_sync;
 pub mod tiles;
+pub mod ui;
 
 pub use actions::{ActionAvailability, action_button, keyboard_group};
+pub use app::{
+    apply_transparent_background, headless_application, open_standard_window, run_standard_window,
+};
 pub use bd_theme::{Role, settings::FontScale};
 pub use bd_ui::{Choice, Focus, Tree, command, model};
 pub use controls::{
@@ -34,10 +39,11 @@ pub use controls::{
 pub use header_menu::{HeaderMenuIntent, header_menu_region};
 pub use icons::{Icon, IconAssets, icon_button, icon_view};
 pub use layout::{
-    HEADER_HEIGHT, HeaderMenuState, activity_rail, divider_h, divider_v, drag_spacer, empty_state,
-    header_identity, header_menu_dropdown, header_menu_group_button, header_menu_left,
-    header_window_buttons, menu_value_row, pane_header, panel_widths, resize_grips, splitter_h,
-    splitter_v, titlebar_shell,
+    HEADER_HEIGHT, HeaderMenuState, SIDEBAR_RAIL_WIDTH, activity_rail, divider_h, divider_v,
+    drag_spacer, empty_state, header_identity, header_menu_backdrop, header_menu_dropdown,
+    header_menu_group_button, header_menu_left, header_window_buttons, menu_value_row, pane_header,
+    panel_widths, resize_grips, sidebar_rail, splitter_h, splitter_v, tab_button, titlebar_shell,
+    window_frame,
 };
 pub use overlay::{modal_backdrop, modal_card};
 pub use surface::{
@@ -51,9 +57,11 @@ pub use theme::{
     active_theme, canvas_bg, color, palette, scale_font, set_density, set_theme,
 };
 pub use theme_sync::{
-    choose_shared_font_scale, choose_shared_theme, start_theme_sync, theme_sync_error,
+    choose_shared_font_scale, choose_shared_theme, product_default_theme, start_theme_sync,
+    start_theme_sync_with_preview, theme_sync_error,
 };
 pub use tiles::{note, slider, tile, tile_title};
+pub use ui::prelude;
 
 use gpui::{App, Bounds, WindowBounds, WindowOptions, px, size};
 

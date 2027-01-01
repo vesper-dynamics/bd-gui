@@ -46,6 +46,91 @@ pub fn drag_spacer(client_decorations: bool) -> Div {
 /// Height of a compact unified app header, in logical pixels.
 pub const HEADER_HEIGHT: f32 = 42.;
 
+/// Width of a collapsed collapsible-sidebar edge rail, in logical pixels.
+pub const SIDEBAR_RAIL_WIDTH: f32 = 40.;
+
+/// Slim edge rail rendered when a collapsible sidebar is collapsed so its toggle
+/// remains discoverable in place.
+pub fn sidebar_rail(width: f32, toggle: impl gpui::IntoElement) -> Div {
+    div()
+        .w(px(width))
+        .flex_none()
+        .h_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .py_1()
+        .bg(color(Role::Panel))
+        .border_r_1()
+        .border_color(color(Role::Border).opacity(0.45))
+        .child(toggle)
+}
+
+/// Consistent rectangular tab button for unified headers (documents, folders, queues).
+pub fn tab_button(
+    id: impl Into<gpui::ElementId>,
+    label: impl Into<SharedString>,
+    active: bool,
+) -> Stateful<Div> {
+    let text: SharedString = label.into();
+    div()
+        .id(id)
+        .role(gpui::Role::Button)
+        .aria_label(text.clone())
+        .aria_selected(active)
+        .tab_index(0)
+        .focus_visible(|d| d.border_1().border_color(color(Role::Accent)))
+        .flex_none()
+        .max_w(px(175.))
+        .truncate()
+        .px_2()
+        .py(px(3.))
+        .rounded_md()
+        .cursor_pointer()
+        .text_size(px(12.5))
+        .when(active, |d| {
+            d.bg(color(Role::Focus)).text_color(color(Role::Body))
+        })
+        .when(!active, |d| {
+            d.text_color(color(Role::Muted))
+                .hover(|h| h.bg(color(Role::Hover)).text_color(color(Role::Body)))
+        })
+        .child(text)
+}
+
+/// Standard root container for a client-decorated application window with rounded
+/// corners when windowed, keyboard focus group, canvas background, and body text color.
+pub fn window_frame(window: &Window) -> Div {
+    crate::keyboard_group(div().relative())
+        .when(
+            matches!(
+                window.window_decorations(),
+                gpui::Decorations::Client { .. }
+            ) && !window.is_maximized()
+                && !window.is_fullscreen(),
+            |d| d.rounded_xl().overflow_hidden(),
+        )
+        .size_full()
+        .bg(crate::canvas_bg())
+        .text_color(color(Role::Body))
+}
+
+/// Deferred outside-click dismissal backdrop anchored below the unified header.
+pub fn header_menu_backdrop(
+    on_dismiss: impl Fn(&gpui::MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
+) -> impl gpui::IntoElement {
+    gpui::deferred(
+        div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .top(px(HEADER_HEIGHT + 1.))
+            .bottom_0()
+            .occlude()
+            .on_mouse_down(MouseButton::Left, on_dismiss),
+    )
+}
+
 /// Standard trailing window actions for a client-decorated unified header.
 /// The host supplies its close policy (for example, an unsaved-document
 /// check); server-decorated windows retain their compositor controls.

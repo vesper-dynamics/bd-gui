@@ -127,32 +127,26 @@ impl Broker {
     }
 }
 
-fn session_fallback(
-    fallback: DesktopTheme,
-    current: Option<&str>,
-    session: Option<&str>,
-) -> DesktopTheme {
-    if current == Some("BabyDragon") || session == Some("baby-dragon") {
-        desktop(Theme::PRODUCT_DEFAULT)
-    } else {
-        fallback
-    }
+/// Product default desktop theme resolved from `bd-theme`.
+pub fn product_default_theme() -> DesktopTheme {
+    desktop(Theme::PRODUCT_DEFAULT)
 }
 
-/// Begin watching the user's shared settings file. A Baby Dragon desktop
-/// session has one product fallback; standalone callers retain their own
-/// local fallback. Missing settings do not
-/// create a file or reset a local default. An explicit preview only changes
-/// this process initially; the next shared palette change is still followed.
-pub fn start_theme_sync(cx: &mut App, fallback: DesktopTheme, preview: Option<DesktopTheme>) {
+/// Begin watching the user's shared appearance settings, automatically inheriting
+/// the shared product default (`bd_theme::Theme::PRODUCT_DEFAULT`) whenever no
+/// explicit user preference has been saved. Missing settings do not create a file.
+pub fn start_theme_sync(cx: &mut App) {
+    start_theme_sync_with_preview(cx, None);
+}
+
+/// Begin watching the user's shared appearance settings with an optional
+/// process-local initial palette preview (used by shell, settings, or installer
+/// preview surfaces). Subsequent saved theme changes are still followed live.
+pub fn start_theme_sync_with_preview(cx: &mut App, preview: Option<DesktopTheme>) {
     if cx.has_global::<Broker>() {
         return;
     }
-    let fallback = session_fallback(
-        fallback,
-        std::env::var("XDG_CURRENT_DESKTOP").ok().as_deref(),
-        std::env::var("XDG_SESSION_DESKTOP").ok().as_deref(),
-    );
+    let fallback = product_default_theme();
     if let Some(store) = ThemeStore::user() {
         start_with_store(cx, store, fallback, preview);
     } else {
@@ -261,20 +255,12 @@ mod tests {
         panic!("Theme sync timed out");
     }
     #[test]
-    fn product_session_default_leaves_explicit_preferences_and_preview_intact() {
+    fn product_default_leaves_explicit_preferences_and_preview_intact() {
         let dir = std::env::temp_dir().join(format!("bd-theme-default-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let store = ThemeStore::at(dir.join("settings.json"));
-        let fallback = session_fallback(DesktopTheme::Vesper, Some("BabyDragon"), None);
+        let fallback = product_default_theme();
         assert_eq!(fallback, DesktopTheme::Dragon);
-        assert_eq!(
-            session_fallback(DesktopTheme::Dawn, None, Some("baby-dragon")),
-            fallback
-        );
-        assert_eq!(
-            session_fallback(DesktopTheme::Vesper, Some("KDE"), None),
-            DesktopTheme::Vesper
-        );
         let broker = Broker::new(store.clone(), fallback, None).unwrap();
         assert_eq!(broker.snapshot().theme, DesktopTheme::Dragon);
         assert!(!store.path().exists());
