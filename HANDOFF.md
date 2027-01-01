@@ -1,12 +1,12 @@
 # bd-gui · handoff
 
-Updated 2026-12-31.
+Updated 2027-01-01.
 
 ## True now
 
 - The one home for shared looks: controls, tiles and slider, icons, motion,
   text fields, document view, media controls, menus and window chrome.
-- Headers put app actions first and window buttons last, in Windows order.
+- Headers put app actions first and window buttons last; the shared inline menu region swaps context and groups without moving neighbouring controls.
 - `theme_sync` repaints every open app when the palette or font scale changes.
 - `motion` values can be redirected mid-flight and respect reduced motion.
 - `presence` opens and closes temporary windows, and turns around halfway. Close

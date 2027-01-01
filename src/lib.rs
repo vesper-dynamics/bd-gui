@@ -7,6 +7,7 @@ pub mod controls;
 #[cfg(feature = "document")]
 pub mod document;
 pub mod drag;
+pub mod header_menu;
 pub mod icons;
 pub mod interaction;
 pub mod layout;
@@ -30,6 +31,7 @@ pub use controls::{
     list_row, pill, progress_bar, progress_fraction, row, section_label, segmented_track,
     select_button, status_badge, toggle_row, tool,
 };
+pub use header_menu::{HeaderMenuIntent, header_menu_region};
 pub use icons::{Icon, IconAssets, icon_button, icon_view};
 pub use layout::{
     HEADER_HEIGHT, HeaderMenuState, activity_rail, divider_h, divider_v, drag_spacer, empty_state,

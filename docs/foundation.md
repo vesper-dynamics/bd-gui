@@ -129,3 +129,15 @@ identity), not a draggable container swallowing actions. Open menus below the
 originating action with `header_menu_left`. Put tabs in the same header if they fit; scroll
 a bounded tab strip and keep usable drag space. On narrow windows, provide
 a deliberate responsive fallback rather than clipping essential controls.
+
+### Expanding header menus
+
+`header_menu_region` combines the hamburger and a bounded header slot. The
+host supplies the ordinary content, named groups and the width available to
+the slot. Expansion replaces content only inside that slot; neighbouring
+controls retain their geometry. The shared component emits `HeaderMenuIntent`
+for toggling, group activation, hover switching and Escape. Apply the intent
+to `HeaderMenuState`; its return value indicates collapse and lets the host
+restore focus to its work surface. The host owns the actual group actions and
+uses `header_menu_dropdown` for its anchored menu. A simple popup does not
+need an inline group strip.
