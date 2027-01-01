@@ -11,6 +11,7 @@ pub mod drag;
 pub mod header_menu;
 pub mod icons;
 pub mod interaction;
+pub mod island;
 pub mod layout;
 pub mod media_controls;
 pub mod motion;
@@ -39,6 +40,7 @@ pub use controls::{
 };
 pub use header_menu::{HeaderMenuIntent, header_menu_region};
 pub use icons::{Icon, IconAssets, icon_button, icon_view};
+pub use island::{Island, IslandAnchor, IslandState};
 pub use layout::{
     HEADER_HEIGHT, HeaderMenuState, SIDEBAR_RAIL_WIDTH, activity_rail, divider_h, divider_v,
     drag_spacer, empty_state, header_identity, header_menu_backdrop, header_menu_dropdown,

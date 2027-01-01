@@ -1,0 +1,205 @@
+//! Anchored, reversible compact and expanded presentations of one ongoing task.
+use crate::{
+    Role, Shape, color,
+    motion::{ENTER, LEAVE, MORPH, MotionValue},
+};
+use gpui::{Div, IntoElement, Window, div, prelude::*, px};
+use std::time::{Duration, Instant};
+
+/// The intended presentation of an island, independent of the activity's state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IslandState {
+    /// No visible or interactive island after its exit transition.
+    Dismissed,
+    /// Compact information and immediately relevant actions.
+    Compact,
+    /// A deeper interactive presentation of the same activity.
+    Expanded,
+}
+
+/// The centered edge from which the island grows into its parent surface.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IslandAnchor {
+    /// Grow downward from the top edge.
+    Top,
+    /// Grow upward from the bottom edge.
+    Bottom,
+}
+
+/// Animated island geometry. The host retains the activity and its views;
+/// changing the presentation does not start, stop or recreate the activity.
+pub struct Island {
+    anchor: IslandAnchor,
+    compact: (f32, f32),
+    expanded: (f32, f32),
+    width: MotionValue,
+    height: MotionValue,
+    alpha: MotionValue,
+}
+
+impl Island {
+    /// Start compact, with the supplied compact and expanded (width, height)
+    /// in logical pixels. Expanded dimensions never shrink the compact row.
+    pub fn new(anchor: IslandAnchor, compact: (f32, f32), expanded: (f32, f32)) -> Self {
+        let compact = (compact.0.max(1.), compact.1.max(1.));
+        let expanded = (expanded.0.max(compact.0), expanded.1.max(compact.1));
+        let now = Instant::now();
+        Self {
+            anchor,
+            compact,
+            expanded,
+            width: MotionValue::new(compact.0, now),
+            height: MotionValue::new(compact.1, now),
+            alpha: MotionValue::new(1., now),
+        }
+    }
+
+    fn sample(
+        &mut self,
+        state: IslandState,
+        available: (f32, f32),
+        reduced: bool,
+        now: Instant,
+    ) -> (f32, f32, f32) {
+        let (width, height, alpha, duration) = match state {
+            IslandState::Dismissed => (self.compact.0, 0., 0., LEAVE),
+            IslandState::Compact => (
+                self.compact.0,
+                self.compact.1,
+                1.,
+                if self.alpha.value(now) == 0. {
+                    ENTER
+                } else {
+                    MORPH
+                },
+            ),
+            IslandState::Expanded => (self.expanded.0, self.expanded.1, 1., MORPH),
+        };
+        let duration = if reduced { Duration::ZERO } else { duration };
+        self.width.retarget(width.min(available.0), duration, now);
+        self.height.retarget(height.min(available.1), duration, now);
+        self.alpha.retarget(alpha, duration, now);
+        (
+            self.width.value(now).clamp(0., available.0),
+            self.height.value(now).clamp(0., available.1),
+            self.alpha.value(now).clamp(0., 1.),
+        )
+    }
+
+    fn moving(&self, now: Instant) -> bool {
+        self.width.moving(now) || self.height.moving(now) || self.alpha.moving(now)
+    }
+
+    /// Compose an overlay inside a window-wide relative parent. The compact row
+    /// remains anchored to its chosen edge and the body grows inward. Supply
+    /// persistent entities or stable element identities for editable contents.
+    /// Place the returned element after the primary work; only the island itself
+    /// occludes input. A fully dismissed island has no render or input tree.
+    pub fn render(
+        &mut self,
+        window: &mut Window,
+        state: IslandState,
+        reduced_motion: bool,
+        compact: impl IntoElement,
+        expanded: impl IntoElement,
+    ) -> Option<Div> {
+        let margin = 16.;
+        let viewport = window.viewport_size();
+        let available = (
+            (f32::from(viewport.width) - 2. * margin).max(0.),
+            (f32::from(viewport.height) - 2. * margin).max(0.),
+        );
+        let now = Instant::now();
+        let (width, height, alpha) = self.sample(state, available, reduced_motion, now);
+        if self.moving(now) {
+            window.request_animation_frame();
+        }
+        if height <= 0. || alpha <= 0. || width <= 0. {
+            return None;
+        }
+        let compact_height = self.compact.1.min(height);
+        let body_height = (height - compact_height).max(0.);
+        let row = div()
+            .w(px(self.compact.0.min(width)))
+            .h(px(compact_height))
+            .flex_none()
+            .overflow_hidden()
+            .child(compact);
+        let body = div()
+            .w_full()
+            .h(px(body_height))
+            .flex_none()
+            .overflow_hidden()
+            .child(expanded);
+        let mut panel = div()
+            .w(px(width))
+            .h(px(height))
+            .flex_none()
+            .flex()
+            .flex_col()
+            .items_center()
+            .overflow_hidden()
+            .occlude()
+            .bg(color(Role::Panel))
+            .border_1()
+            .border_color(color(Role::Border))
+            .rounded(if body_height > 0. {
+                Shape::xl()
+            } else {
+                px(compact_height / 2.)
+            })
+            .opacity(alpha);
+        panel = match self.anchor {
+            IslandAnchor::Top => panel.child(row).when(body_height > 0., |d| d.child(body)),
+            IslandAnchor::Bottom => panel.when(body_height > 0., |d| d.child(body)).child(row),
+        };
+        let outer = div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .flex()
+            .justify_center()
+            .child(panel);
+        Some(match self.anchor {
+            IslandAnchor::Top => outer.top(px(margin)),
+            IslandAnchor::Bottom => outer.bottom(px(margin)),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interruption_dismissal_and_reveal_retain_sampled_geometry() {
+        let mut island = Island::new(IslandAnchor::Bottom, (240., 48.), (480., 240.));
+        let now = Instant::now();
+        let available = (900., 700.);
+        assert_eq!(
+            island.sample(IslandState::Expanded, available, false, now),
+            (240., 48., 1.)
+        );
+        let mid = now + MORPH / 2;
+        let sampled = island.sample(IslandState::Expanded, available, false, mid);
+        assert!(sampled.0 > 240. && sampled.0 < 480. && sampled.1 > 48.);
+        assert_eq!(
+            island.sample(IslandState::Dismissed, available, false, mid),
+            sampled
+        );
+        let settled = mid + LEAVE;
+        assert_eq!(
+            island.sample(IslandState::Dismissed, available, false, settled),
+            (240., 0., 0.)
+        );
+        assert!(!island.moving(settled));
+        assert_eq!(
+            island.sample(IslandState::Compact, available, true, settled),
+            (240., 48., 1.)
+        );
+        assert_eq!(
+            island.sample(IslandState::Expanded, (320., 200.), true, settled),
+            (320., 200., 1.)
+        );
+    }
+}

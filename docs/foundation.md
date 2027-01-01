@@ -147,3 +147,9 @@ need an inline group strip.
 `WorkSurface` composes a window-wide primary work view and a leading or trailing contextual region. Applications supply persistent content and the expanded intent, not animation frames. The shared surface interpolates the region's real layout width, retains a discoverable edge toggle, clamps the expansion to the available space, and respects reduced motion. Reversing direction retargets from the displayed position. The original view and its scroll handle remain in place; pointer activation of the rail does not take keyboard focus from the work. The contextual body's own state belongs to the host.
 
 The first reference is `cargo run --release --locked --example surface_gallery` (`./scripts/gui --surface` in bd-showcase). `./scripts/surface-smoke` exercises the real window, edited title, retained input focus, and restored scroll position in a private compositor.
+
+## Contextual islands
+
+`Island` presents one ongoing activity at a centered upper or lower edge of its work surface. Compact information and actions remain anchored as the contextual body extends inward. The host supplies persistent views and chooses compact, expanded or dismissed presentation. Shared motion retargets actual width, height and opacity from the displayed geometry, including interrupted dismissal, and respects reduced motion. Dismissing only removes the presentation; the activity and its draft remain host-owned.
+
+`cargo run --release --locked --example island_gallery` (or `./scripts/gui --island` from bd-showcase) demonstrates a draft that expands, collapses and reappears without losing its text. `./scripts/island-smoke` exercises the actual controls and retained draft in a private compositor.

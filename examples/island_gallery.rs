@@ -1,0 +1,158 @@
+//! A bottom activity island that expands, recedes and remembers its draft.
+//! Run with `cargo run --locked --example island_gallery`.
+use bd_gui::{
+    Icon, Island, IslandAnchor, IslandState, Role, TextField, canvas_bg, color, icon_button,
+    prelude::*,
+    ui::{Context, Entity, IntoElement, Render, Window, div, px},
+};
+
+struct Gallery {
+    island: Island,
+    state: IslandState,
+    draft: Entity<TextField>,
+}
+
+impl Gallery {
+    fn new(cx: &mut Context<Self>) -> Self {
+        let draft = cx.new(|cx| {
+            TextField::new("Draft", "Add a thought…", "", 4096, cx).expect("fixture text")
+        });
+        cx.observe(&draft, |_, _, cx| cx.notify()).detach();
+        Self {
+            island: Island::new(IslandAnchor::Bottom, (256., 48.), (480., 208.)),
+            state: IslandState::Compact,
+            draft,
+        }
+    }
+}
+
+impl Render for Gallery {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let expanded = self.state == IslandState::Expanded;
+        let compact = bd_gui::row()
+            .size_full()
+            .items_center()
+            .px_3()
+            .gap_2()
+            .child(bd_gui::icon_view(Icon::Sparkle, 20., Role::Accent))
+            .child(div().flex_1().truncate().child("Draft"))
+            .child(
+                icon_button(
+                    "expand-island",
+                    if expanded {
+                        Icon::Restore
+                    } else {
+                        Icon::Expand
+                    },
+                    if expanded {
+                        "Collapse draft"
+                    } else {
+                        "Expand draft"
+                    },
+                    expanded,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.state = if this.state == IslandState::Expanded {
+                        IslandState::Compact
+                    } else {
+                        IslandState::Expanded
+                    };
+                    cx.notify();
+                })),
+            )
+            .child(
+                icon_button("dismiss-island", Icon::Close, "Dismiss draft", false).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        this.state = IslandState::Dismissed;
+                        cx.notify();
+                    }),
+                ),
+            );
+        let details = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .p_5()
+            .child(div().text_lg().child("Working thought"))
+            .child(self.draft.clone())
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(color(Role::Muted))
+                    .child(format!(
+                        "{} characters",
+                        self.draft.read(cx).text().chars().count()
+                    )),
+            );
+        let overlay = self
+            .island
+            .render(window, self.state, false, compact, details);
+        let client = matches!(
+            window.window_decorations(),
+            bd_gui::ui::Decorations::Client { .. }
+        );
+        let header = bd_gui::titlebar_shell()
+            .when(self.state == IslandState::Dismissed, |header| {
+                header.child(
+                    icon_button("show-island", Icon::Sparkle, "Show draft island", false).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            this.state = IslandState::Compact;
+                            cx.notify();
+                        }),
+                    ),
+                )
+            })
+            .child(bd_gui::drag_spacer(client))
+            .child(bd_gui::header_window_buttons(window, |_, w, _| {
+                w.remove_window()
+            }));
+        let work = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .p_8()
+            .bg(canvas_bg())
+            .child(div().text_2xl().child("Project notes"))
+            .children(
+                [
+                    "Surface composition",
+                    "Shared motion",
+                    "Appearance",
+                    "Interface components",
+                ]
+                .into_iter()
+                .map(|section| {
+                    div()
+                        .py_3()
+                        .border_b_1()
+                        .border_color(color(Role::Border).opacity(0.36))
+                        .child(section)
+                }),
+            );
+        bd_gui::window_frame(window)
+            .flex()
+            .flex_col()
+            .child(header)
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .overflow_hidden()
+                    .child(work)
+                    .children(overlay),
+            )
+            .children(bd_gui::resize_grips(window))
+    }
+}
+
+fn main() {
+    bd_gui::run_standard_window(
+        "org.babydragon.island-gallery",
+        "Activity island",
+        true,
+        |_, cx| Gallery::new(cx),
+    );
+}

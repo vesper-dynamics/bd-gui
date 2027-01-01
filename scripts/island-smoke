@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Verify a real animated island and retained activity state in a private desktop."""
+from pathlib import Path
+import sys
+
+from PIL import ImageChops
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bd-testkit"))
+from bd_testkit import run
+
+
+def test(kit):
+    desktop = kit.desktop()
+    desktop.app("island_gallery")
+    window, = desktop.windows(1)
+    middle, bottom = window.width // 2, window.height - 40
+    expand, dismiss = middle + 60, middle + 100
+    desktop.move(window.x + 100, window.y + 220)
+    compact = window.image("island-compact")
+    window.click(expand, bottom)
+    desktop.move(window.x + 100, window.y + 220)
+    opened = window.image("island-expanded")
+    assert ImageChops.difference(compact, opened).getbbox(), "island did not expand"
+    window.click(middle, window.height - 153)
+    desktop.type("retained draft")
+    desktop.move(window.x + 100, window.y + 220)
+    edited = window.image("island-edited")
+    field = (middle - 210, window.height - 174, middle + 210, window.height - 125)
+    assert ImageChops.difference(opened.crop(field), edited.crop(field)).getbbox(), "draft did not accept input"
+    window.click(expand, bottom)
+    desktop.move(window.x + 100, window.y + 220)
+    collapsed = window.image("island-collapsed")
+    assert not ImageChops.difference(compact, collapsed).getbbox(), "compact geometry did not return"
+    window.click(dismiss, bottom)
+    desktop.move(window.x + 100, window.y + 220)
+    hidden = window.image("island-dismissed")
+    assert ImageChops.difference(compact, hidden).getbbox(), "island did not dismiss"
+    window.click(24, 21)
+    window.click(expand, bottom)
+    desktop.move(window.x + 100, window.y + 220)
+    restored = window.image("island-restored")
+    # Crop only the text (excluding focus border and blinking caret).
+    text = (middle - 207, window.height - 165, middle - 65, window.height - 142)
+    changed = ImageChops.difference(edited.crop(text), restored.crop(text)).getbbox()
+    assert not changed or changed[2] - changed[0] <= 2, "draft changed through collapse and dismissal"
+    print("PASS island expands, collapses, dismisses and retains its draft")
+
+
+run(test, {"bd-gui": ["example:island_gallery"]})

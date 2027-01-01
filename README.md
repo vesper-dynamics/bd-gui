@@ -22,7 +22,7 @@ With Rust 1.100.1 and the Baby Dragon sibling checkouts available:
 cargo run --locked --features document --example gallery
 ```
 
-The gallery is also exposed by [bd-showcase](https://github.com/vesper-dynamics/bd-showcase)'s `./scripts/gui`. Try the animated work surface with `cargo run --release --locked --example surface_gallery`. Edit the title, scroll the content, and open or close the inspector using its edge toggle. All examples are synthetic. See the [Baby Dragon integration map](https://github.com/vesper-dynamics/baby-dragon) for checkout layout.
+The gallery is also exposed by [bd-showcase](https://github.com/vesper-dynamics/bd-showcase)'s `./scripts/gui`. Try the animated work surface with `cargo run --release --locked --example surface_gallery`. Edit the title, scroll the content, and open or close the inspector using its edge toggle. Try the expandable activity island with `cargo run --release --locked --example island_gallery`. All examples are synthetic. See the [Baby Dragon integration map](https://github.com/vesper-dynamics/baby-dragon) for checkout layout.
 
 ## Foundation checkpoint
 
@@ -39,6 +39,7 @@ New applications should start from [the foundation contract](docs/foundation.md)
 | `overlay` | `modal_backdrop`, `modal_card` | Centered modal dialog cards with translucent occluding scrims |
 | `surface` | `AppWindowSpec`, `DesktopSurface`, `DesktopRole`, `popup_options` | Validated ordinary windows, layer-shell and native parent-relative popups |
 | `work_surface` | `WorkSurface`, `SurfaceSide` | Continuous content with an animated, collapsible contextual side region |
+| `island` | `Island`, `IslandAnchor`, `IslandState` | Compact, expanded and dismissed activity presentations with anchored motion |
 | `actions` | `action_button`, `ActionAvailability`, `keyboard_group` | Deliberate actions, focus and traversal without implicit effects |
 | `text_model`, `text_field` | `TextBuffer`, `TextField` | Bounded grapheme-aware native single-line text input, selection and composition |
 | root | `application`, `window_options`, `client_window` | Native Linux Wayland/X11 GPUI bootstrap |
