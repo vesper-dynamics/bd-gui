@@ -1,7 +1,8 @@
 //! A bottom activity island that expands, recedes and remembers its draft.
 //! Run with `cargo run --locked --example island_gallery`.
 use bd_gui::{
-    Icon, Island, IslandAnchor, IslandState, Role, TextField, canvas_bg, color, icon_button,
+    Icon, Island, IslandAlignment, IslandAnchor, IslandState, Role, TextField, canvas_bg, color,
+    icon_button,
     prelude::*,
     ui::{Context, Entity, IntoElement, Render, Window, div, px},
 };
@@ -10,18 +11,28 @@ struct Gallery {
     island: Island,
     state: IslandState,
     draft: Entity<TextField>,
+    anchored: bool,
+    reversed: bool,
 }
 
 impl Gallery {
-    fn new(cx: &mut Context<Self>) -> Self {
+    fn new(cx: &mut Context<Self>, anchored: bool) -> Self {
         let draft = cx.new(|cx| {
             TextField::new("Draft", "Add a thought…", "", 4096, cx).expect("fixture text")
         });
         cx.observe(&draft, |_, _, cx| cx.notify()).detach();
         Self {
-            island: Island::new(IslandAnchor::Bottom, (256., 48.), (480., 208.)),
+            island: Island::new(IslandAnchor::Bottom, (256., 48.), (480., 208.)).with_alignment(
+                if anchored {
+                    IslandAlignment::Trailing
+                } else {
+                    IslandAlignment::Center
+                },
+            ),
             state: IslandState::Compact,
             draft,
+            anchored,
+            reversed: false,
         }
     }
 }
@@ -93,6 +104,20 @@ impl Render for Gallery {
             bd_gui::ui::Decorations::Client { .. }
         );
         let header = bd_gui::titlebar_shell()
+            .when(self.anchored, |header| {
+                header.child(
+                    icon_button(
+                        "reverse-sections",
+                        Icon::ViewList,
+                        "Reverse sections",
+                        self.reversed,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.reversed = !this.reversed;
+                        cx.notify();
+                    })),
+                )
+            })
             .when(self.state == IslandState::Dismissed, |header| {
                 header.child(
                     icon_button("show-island", Icon::Sparkle, "Show draft island", false).on_click(
@@ -107,6 +132,15 @@ impl Render for Gallery {
             .child(bd_gui::header_window_buttons(window, |_, w, _| {
                 w.remove_window()
             }));
+        let mut sections = [
+            "Surface composition",
+            "Shared motion",
+            "Appearance",
+            "Interface components",
+        ];
+        if self.reversed {
+            sections.reverse();
+        }
         let work = div()
             .size_full()
             .flex()
@@ -115,22 +149,13 @@ impl Render for Gallery {
             .p_8()
             .bg(canvas_bg())
             .child(div().text_2xl().child("Project notes"))
-            .children(
-                [
-                    "Surface composition",
-                    "Shared motion",
-                    "Appearance",
-                    "Interface components",
-                ]
-                .into_iter()
-                .map(|section| {
-                    div()
-                        .py_3()
-                        .border_b_1()
-                        .border_color(color(Role::Border).opacity(0.36))
-                        .child(section)
-                }),
-            );
+            .children(sections.into_iter().map(|section| {
+                div()
+                    .py_3()
+                    .border_b_1()
+                    .border_color(color(Role::Border).opacity(0.36))
+                    .child(section)
+            }));
         bd_gui::window_frame(window)
             .flex()
             .flex_col()
@@ -149,10 +174,11 @@ impl Render for Gallery {
 }
 
 fn main() {
+    let anchored = std::env::args().any(|arg| arg == "--anchored");
     bd_gui::run_standard_window(
         "org.babydragon.island-gallery",
         "Activity island",
         true,
-        |_, cx| Gallery::new(cx),
+        move |_, cx| Gallery::new(cx, anchored),
     );
 }

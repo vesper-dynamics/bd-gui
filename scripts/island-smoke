@@ -45,5 +45,33 @@ def test(kit):
     assert not changed or changed[2] - changed[0] <= 2, "draft changed through collapse and dismissal"
     print("PASS island expands, collapses, dismisses and retains its draft")
 
+    # Same live component, now anchored to the trailing edge. The compact
+    # control must stay under the same pointer coordinate throughout.
+    window.click(window.width - 22, 21)
+    desktop.windows(0)
+    desktop.app("island_gallery", "--anchored")
+    window, = desktop.windows(1)
+    right, bottom = window.width - 17, window.height - 40
+    expand = right - 68
+    desktop.move(window.x + 100, window.y + 70)
+    rest = window.image("anchored-compact")
+    window.click(expand, bottom)
+    desktop.move(window.x + 100, window.y + 70)
+    opened = window.image("anchored-expanded")
+    work = (10, 60, window.width - 10, window.height - 240)
+    assert not ImageChops.difference(rest.crop(work), opened.crop(work)).getbbox(), "expansion moved primary work"
+    assert ImageChops.difference(rest, opened).getbbox(), "trailing island did not expand"
+    # The unrelated control is still in its original position and functions.
+    window.click(24, 21)
+    desktop.move(window.x + 100, window.y + 70)
+    reversed_work = window.image("anchored-reordered")
+    assert ImageChops.difference(opened.crop(work), reversed_work.crop(work)).getbbox(), "unrelated action was blocked"
+    window.click(24, 21)
+    window.click(expand, bottom)
+    desktop.move(window.x + 100, window.y + 70)
+    collapsed = window.image("anchored-collapsed")
+    assert not ImageChops.difference(rest, collapsed).getbbox(), "anchor or work changed after collapse"
+    print("PASS trailing island retains its origin and independent work controls")
+
 
 run(test, {"bd-gui": ["example:island_gallery"]})

@@ -13,6 +13,6 @@ pub use chrome::{
     panel_widths, resize_grips, sidebar_rail, splitter_h, splitter_v, tab_button, titlebar_shell,
     window_frame,
 };
-pub use island::{Island, IslandAnchor, IslandState};
+pub use island::{Island, IslandAlignment, IslandAnchor, IslandState};
 pub use overlay::{modal_backdrop, modal_card};
 pub use work_surface::{SurfaceSide, WorkSurface};

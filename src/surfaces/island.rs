@@ -17,7 +17,7 @@ pub enum IslandState {
     Expanded,
 }
 
-/// The centered edge from which the island grows into its parent surface.
+/// The vertical edge from which the island grows into its parent surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IslandAnchor {
     /// Grow downward from the top edge.
@@ -26,10 +26,23 @@ pub enum IslandAnchor {
     Bottom,
 }
 
+/// Horizontal anchor for the compact control and its expanding body.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum IslandAlignment {
+    /// Keep the left edge and compact controls stationary.
+    Leading,
+    /// Grow equally around the center.
+    #[default]
+    Center,
+    /// Keep the right edge and compact controls stationary.
+    Trailing,
+}
+
 /// Animated island geometry. The host retains the activity and its views;
 /// changing the presentation does not start, stop or recreate the activity.
 pub struct Island {
     anchor: IslandAnchor,
+    alignment: IslandAlignment,
     compact: (f32, f32),
     expanded: (f32, f32),
     width: MotionValue,
@@ -46,12 +59,20 @@ impl Island {
         let now = Instant::now();
         Self {
             anchor,
+            alignment: IslandAlignment::Center,
             compact,
             expanded,
             width: MotionValue::new(compact.0, now),
             height: MotionValue::new(compact.1, now),
             alpha: MotionValue::new(1., now),
         }
+    }
+
+    /// Place the compact control at a stable horizontal edge or center.
+    /// Expanded content grows away from that origin without shifting the row.
+    pub fn with_alignment(mut self, alignment: IslandAlignment) -> Self {
+        self.alignment = alignment;
+        self
     }
 
     fn sample(
@@ -131,23 +152,34 @@ impl Island {
             .flex_none()
             .overflow_hidden()
             .child(expanded);
+        // Derive the corner radius from the displayed geometry, not the
+        // requested state, so the capsule never snaps into a rectangular card.
+        let radius = corner_radius(
+            compact_height,
+            body_height,
+            self.expanded.1 - self.compact.1,
+        );
         let mut panel = div()
             .w(px(width))
             .h(px(height))
             .flex_none()
             .flex()
             .flex_col()
-            .items_center()
+            .when(self.alignment == IslandAlignment::Leading, |d| {
+                d.items_start()
+            })
+            .when(self.alignment == IslandAlignment::Center, |d| {
+                d.items_center()
+            })
+            .when(self.alignment == IslandAlignment::Trailing, |d| {
+                d.items_end()
+            })
             .overflow_hidden()
             .occlude()
             .bg(color(Role::Panel))
             .border_1()
             .border_color(color(Role::Border))
-            .rounded(if body_height > 0. {
-                Shape::xl()
-            } else {
-                px(compact_height / 2.)
-            })
+            .rounded(px(radius))
             .opacity(alpha);
         panel = match self.anchor {
             IslandAnchor::Top => panel.child(row).when(body_height > 0., |d| d.child(body)),
@@ -155,10 +187,18 @@ impl Island {
         };
         let outer = div()
             .absolute()
-            .left_0()
-            .right_0()
+            .left(px(margin))
+            .right(px(margin))
             .flex()
-            .justify_center()
+            .when(self.alignment == IslandAlignment::Leading, |d| {
+                d.justify_start()
+            })
+            .when(self.alignment == IslandAlignment::Center, |d| {
+                d.justify_center()
+            })
+            .when(self.alignment == IslandAlignment::Trailing, |d| {
+                d.justify_end()
+            })
             .child(panel);
         Some(match self.anchor {
             IslandAnchor::Top => outer.top(px(margin)),
@@ -167,9 +207,29 @@ impl Island {
     }
 }
 
+// A compact pill and its expanded sheet are two forms of the same material.
+fn corner_radius(compact_height: f32, body_height: f32, full_body_height: f32) -> f32 {
+    let compact_radius = compact_height / 2.;
+    let progress = if full_body_height > 0. {
+        (body_height / full_body_height).clamp(0., 1.)
+    } else {
+        0.
+    };
+    let expanded_radius = f32::from(Shape::lg()).min(compact_radius);
+    compact_radius + (expanded_radius - compact_radius) * progress
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn capsule_corners_follow_displayed_geometry() {
+        assert_eq!(corner_radius(48., 0., 160.), 24.);
+        assert_eq!(corner_radius(48., 80., 160.), 20.);
+        assert_eq!(corner_radius(48., 160., 160.), 16.);
+        assert_eq!(corner_radius(48., 0., 0.), 24.);
+    }
 
     #[test]
     fn interruption_dismissal_and_reveal_retain_sampled_geometry() {
