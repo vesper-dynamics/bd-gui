@@ -20,7 +20,7 @@ pub struct TextField {
     error: Option<TextError>,
     dragging: bool,
     blur: Option<gpui::Subscription>,
-    a11y_map: crate::a11y_text::SharedMap,
+    a11y_map: crate::primitives::a11y_text::SharedMap,
 }
 
 struct FieldGeometry {
@@ -48,7 +48,7 @@ impl TextField {
             error: None,
             dragging: false,
             blur: None,
-            a11y_map: crate::a11y_text::map(),
+            a11y_map: crate::primitives::a11y_text::map(),
         })
     }
 

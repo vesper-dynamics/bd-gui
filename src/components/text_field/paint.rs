@@ -1,6 +1,6 @@
 //! Shape and paint one clipped line; cache geometry for pointer and IME queries.
 use super::{FieldGeometry, TextField};
-use crate::{Role, TypeScale, a11y_text, color};
+use crate::{Role, TypeScale, color, primitives::a11y_text};
 use accesskit::{ActionData, Rect};
 use gpui::{
     Bounds, Context, CursorStyle, ElementInputHandler, MouseButton, SharedString, TextAlign,

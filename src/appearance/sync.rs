@@ -1,6 +1,7 @@
 //! Explicit shared theme persistence and live reload. A dedicated bounded worker
 //! serializes write intents and watches settings; rendering never reads files.
-use crate::{DesktopTheme, FontScale, active_theme, set_theme, theme::set_font_scale};
+use super::theme::set_font_scale;
+use crate::{DesktopTheme, FontScale, active_theme, set_theme};
 use bd_theme::{
     Theme,
     settings::{Appearance, ThemeStore},

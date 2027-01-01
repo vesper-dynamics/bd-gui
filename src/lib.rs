@@ -1,107 +1,71 @@
-//! Shared GPUI desktop component, layout, icon, and theming system for Baby Dragon.
+//! Native graphical interface kit for Baby Dragon.
+//!
+//! `bd-gui` is organized into six areas:
+//! - [`runtime`]: application and window lifecycle, rendering, and platform integration.
+//! - [`primitives`]: layout, drawing, text, images, input, and focus.
+//! - [`components`]: reusable controls, fields, lists, menus, icons, and widgets.
+//! - [`surfaces`]: window chrome, continuous work surfaces, contextual islands, and overlays.
+//! - [`motion`]: shared animation, transitions, and retargeting.
+//! - [`appearance`]: semantic styling and inherited `bd-theme` appearance.
+//!
+//! Existing top-level module paths and flat root exports are re-exported for
+//! consumer compatibility.
 #![deny(missing_docs)]
 
-mod a11y_text;
-pub mod actions;
-pub mod app;
-pub mod controls;
-#[cfg(feature = "document")]
-pub mod document;
-pub mod drag;
-pub mod header_menu;
-pub mod icons;
-pub mod interaction;
-pub mod island;
-pub mod layout;
-pub mod media_controls;
+pub mod appearance;
+pub mod components;
 pub mod motion;
-pub mod overlay;
-pub mod presence;
-pub mod scrollbar;
-pub mod surface;
-pub mod text_field;
-pub mod text_model;
-pub mod theme;
-pub mod theme_sync;
-pub mod tiles;
-pub mod ui;
-pub mod work_surface;
+pub mod primitives;
+pub mod runtime;
+pub mod surfaces;
 
-pub use actions::{ActionAvailability, action_button, keyboard_group};
-pub use app::{
-    apply_transparent_background, headless_application, open_standard_window, run_standard_window,
+// Compatibility module aliases preserving existing consumer paths.
+pub use appearance::{sync as theme_sync, theme};
+#[cfg(feature = "document")]
+pub use components::document;
+pub use components::{
+    controls, header_menu, icons, interaction, media_controls, scrollbar, text_field, tiles,
 };
-pub use bd_theme::{Role, settings::FontScale};
-pub use bd_ui::{Choice, Focus, Tree, command, model};
-pub use controls::{
-    ButtonVariant, badge, banner, button, button_variant, card, col, kbd, labelled_progress,
-    list_row, pill, progress_bar, progress_fraction, row, section_label, segmented_track,
-    select_button, status_badge, toggle_row, tool,
-};
-pub use header_menu::{HeaderMenuIntent, header_menu_region};
-pub use icons::{Icon, IconAssets, icon_button, icon_view};
-pub use island::{Island, IslandAnchor, IslandState};
-pub use layout::{
-    HEADER_HEIGHT, HeaderMenuState, SIDEBAR_RAIL_WIDTH, activity_rail, divider_h, divider_v,
-    drag_spacer, empty_state, header_identity, header_menu_backdrop, header_menu_dropdown,
-    header_menu_group_button, header_menu_left, header_window_buttons, menu_value_row, pane_header,
-    panel_widths, resize_grips, sidebar_rail, splitter_h, splitter_v, tab_button, titlebar_shell,
-    window_frame,
-};
-pub use overlay::{modal_backdrop, modal_card};
-pub use surface::{
-    AppWindowSpec, Corner, DesktopRole, DesktopSurface, Edge, FrameStyle, LogicalSize,
-    PopupDirection, PopupInput, SurfaceError, popup_options,
-};
-pub use text_field::TextField;
-pub use text_model::{TextBuffer, TextError};
-pub use theme::{
-    Density, DesktopTheme, Palette, Shape, TypeScale, active_density, active_font_scale,
-    active_theme, canvas_bg, color, palette, scale_font, set_density, set_theme,
-};
-pub use theme_sync::{
-    choose_shared_font_scale, choose_shared_theme, product_default_theme, start_theme_sync,
+pub use primitives::{actions, drag, text_model, ui};
+pub use runtime::{app, surface};
+pub use surfaces::{chrome as layout, island, overlay, presence, work_surface};
+
+// Flat root re-exports for ergonomic imports and consumer compatibility.
+pub use appearance::{
+    Density, DesktopTheme, FontScale, Palette, Role, Shape, TypeScale, active_density,
+    active_font_scale, active_theme, canvas_bg, choose_shared_font_scale, choose_shared_theme,
+    color, palette, product_default_theme, scale_font, set_density, set_theme, start_theme_sync,
     start_theme_sync_with_preview, theme_sync_error,
 };
-pub use tiles::{note, slider, tile, tile_title};
-pub use ui::prelude;
-pub use work_surface::{SurfaceSide, WorkSurface};
-
-use gpui::{App, Bounds, WindowBounds, WindowOptions, px, size};
-
-/// Native application with the Linux window backends and Material Symbols assets enabled.
-pub fn application() -> gpui::Application {
-    gpui_platform::application().with_assets(IconAssets)
-}
-
-/// Center the initial window and leave resizing to the desktop.
-pub fn window_options(cx: &App) -> WindowOptions {
-    WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-            None,
-            size(px(1240.), px(760.)),
-            cx,
-        ))),
-        window_min_size: Some(size(px(480.), px(400.))),
-        ..Default::default()
-    }
-}
-
-/// Request a host-drawn title strip on Linux. Check the negotiated decorations
-/// before drawing controls. Other platforms retain their native frame.
-pub fn client_window(cx: &App) -> WindowOptions {
-    let options = window_options(cx);
-    #[cfg(target_os = "linux")]
-    let options = WindowOptions {
-        window_decorations: Some(gpui::WindowDecorations::Client),
-        ..options
-    };
-    options
-}
+pub use components::{
+    ButtonVariant, HeaderMenuIntent, Icon, IconAssets, TextField, badge, banner, button,
+    button_variant, card, col, header_menu_region, icon_button, icon_view, kbd, labelled_progress,
+    list_row, note, pill, progress_bar, progress_fraction, row, section_label, segmented_track,
+    select_button, slider, status_badge, tile, tile_title, toggle_row, tool,
+};
+pub use primitives::{
+    ActionAvailability, Choice, Focus, TextBuffer, TextError, Tree, action_button, command,
+    keyboard_group, model, prelude,
+};
+pub use runtime::{
+    AppWindowSpec, Corner, DesktopRole, DesktopSurface, Edge, FrameStyle, LogicalSize,
+    PopupDirection, PopupInput, SurfaceError, application, apply_transparent_background,
+    client_window, headless_application, open_standard_window, popup_options, run_standard_window,
+    window_options,
+};
+pub use surfaces::{
+    HEADER_HEIGHT, HeaderMenuState, Island, IslandAnchor, IslandState, SIDEBAR_RAIL_WIDTH,
+    SurfaceSide, WorkSurface, activity_rail, divider_h, divider_v, drag_spacer, empty_state,
+    header_identity, header_menu_backdrop, header_menu_dropdown, header_menu_group_button,
+    header_menu_left, header_window_buttons, menu_value_row, modal_backdrop, modal_card,
+    pane_header, panel_widths, resize_grips, sidebar_rail, splitter_h, splitter_v, tab_button,
+    titlebar_shell, window_frame,
+};
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::primitives::ui::px;
 
     #[test]
     fn shrinking_preserves_center_and_never_opens_a_hidden_panel() {

@@ -21,7 +21,7 @@ pub struct DocumentField {
     geometry: Option<paint::Geometry>,
     error: Option<Error>,
     blur: Option<gpui::Subscription>,
-    a11y_map: crate::a11y_text::SharedMap,
+    a11y_map: crate::primitives::a11y_text::SharedMap,
     code: Option<CodePresentation>,
     bindings: Bindings,
 }
@@ -43,7 +43,7 @@ impl DocumentField {
             geometry: None,
             error: None,
             blur: None,
-            a11y_map: crate::a11y_text::map(),
+            a11y_map: crate::primitives::a11y_text::map(),
             code: None,
             bindings: Bindings::new(Keymap::Code),
         })

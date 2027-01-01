@@ -1,7 +1,7 @@
 //! Shape only visible logical lines. Byte-to-pixel stops drive native range
 //! geometry and pointer selection; the editor model retains all text.
 use super::DocumentField;
-use crate::{Role, TypeScale, a11y_text, color};
+use crate::{Role, TypeScale, color, primitives::a11y_text};
 use accesskit::{ActionData, Rect};
 use bd_editor::document::{Selection, Snapshot};
 use gpui::{

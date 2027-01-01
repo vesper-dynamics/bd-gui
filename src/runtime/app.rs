@@ -1,9 +1,42 @@
 //! Application and standard window lifecycle helpers for `bd-gui` consumers.
 use crate::{
     AppWindowSpec, IconAssets, SurfaceError,
-    theme_sync::start_theme_sync,
-    ui::{App, AppContext, Application, Render, Task, Window, WindowHandle, WindowOptions},
+    appearance::sync::start_theme_sync,
+    primitives::ui::{
+        App, AppContext, Application, Bounds, Render, Task, Window, WindowBounds, WindowHandle,
+        WindowOptions, px, size,
+    },
 };
+
+/// Native application with the Linux window backends and Material Symbols assets enabled.
+pub fn application() -> Application {
+    gpui_platform::application().with_assets(IconAssets)
+}
+
+/// Center the initial window and leave resizing to the desktop.
+pub fn window_options(cx: &App) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+            None,
+            size(px(1240.), px(760.)),
+            cx,
+        ))),
+        window_min_size: Some(size(px(480.), px(400.))),
+        ..Default::default()
+    }
+}
+
+/// Request a host-drawn title strip on Linux. Check the negotiated decorations
+/// before drawing controls. Other platforms retain their native frame.
+pub fn client_window(cx: &App) -> WindowOptions {
+    let options = window_options(cx);
+    #[cfg(target_os = "linux")]
+    let options = WindowOptions {
+        window_decorations: Some(gpui::WindowDecorations::Client),
+        ..options
+    };
+    options
+}
 
 /// Native headless application with embedded Material Symbols assets enabled.
 /// Used by `--headless-check` smoke tests without requiring a display server.

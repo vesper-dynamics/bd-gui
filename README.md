@@ -30,19 +30,16 @@ New applications should start from [the foundation contract](docs/foundation.md)
 
 ## Modules & Component Catalog
 
-| Module | Exports | Purpose |
+`bd-gui` is organized into six areas, while re-exporting existing top-level module paths and flat root items for consumer compatibility.
+
+| Area | Modules & Key Exports | Purpose |
 | --- | --- | --- |
-| `theme` | `DesktopTheme::{ALL, from_id, label, next}`, `Palette`, `TypeScale`, `color`, `canvas_bg` | Curated desktop palettes mapped from `bd-theme::Role`, diff highlight backgrounds, and typography scale |
-| `icons` | `Icon` (23 icons), `icon_view`, `icon_button` | Crisp procedural 16×16 vector icons drawn via GPUI `PathBuilder` (zero external SVG assets) |
-| `controls` | `button`, `button_variant` (`ButtonVariant`), `pill`, `segmented_track`, `tool`, `card`, `badge`, `status_badge`, `kbd`, `list_row`, `toggle_row`, `select_button`, `banner`, `progress_bar`, `section_label`, `row`, `col` | Reusable interactive controls, form switches, keycaps, badges, and progress indicators |
-| `layout` | `titlebar_shell`, `drag_spacer`, `activity_rail`, `pane_header`, `splitter_v`, `splitter_h`, `divider_v`, `divider_h`, `empty_state`, `resize_grips`, `panel_widths` | Window chrome, compositor-safe drag spacers, responsive side-panel clamping, and splitters |
-| `overlay` | `modal_backdrop`, `modal_card` | Centered modal dialog cards with translucent occluding scrims |
-| `surface` | `AppWindowSpec`, `DesktopSurface`, `DesktopRole`, `popup_options` | Validated ordinary windows, layer-shell and native parent-relative popups |
-| `work_surface` | `WorkSurface`, `SurfaceSide` | Continuous content with an animated, collapsible contextual side region |
-| `island` | `Island`, `IslandAnchor`, `IslandState` | Compact, expanded and dismissed activity presentations with anchored motion |
-| `actions` | `action_button`, `ActionAvailability`, `keyboard_group` | Deliberate actions, focus and traversal without implicit effects |
-| `text_model`, `text_field` | `TextBuffer`, `TextField` | Bounded grapheme-aware native single-line text input, selection and composition |
-| root | `application`, `window_options`, `client_window` | Native Linux Wayland/X11 GPUI bootstrap |
+| `runtime` | `app` (`application`, `headless_application`, `window_options`, `client_window`, `open_standard_window`, `run_standard_window`), `surface` (`AppWindowSpec`, `DesktopSurface`, `DesktopRole`, `popup_options`) | Application and window lifecycle, rendering, Wayland layer-shell requests, and parent-relative popups |
+| `primitives` | `ui` (curated GPUI layout/drawing/text/image/input/focus primitives & `prelude`), `actions` (`action_button`, `ActionAvailability`, `keyboard_group`), `drag`, `text_model` (`TextBuffer`, `TextError`), `bd-ui` models (`Choice`, `Focus`, `Tree`, `command`, `model`) | Composition primitives, deliberate actions, keyboard traversal, typed drag proposals, and bounded grapheme text state |
+| `components` | `controls`, `icons` (`Icon`, `IconAssets`, `icon_view`, `icon_button`), `tiles` (`tile`, `slider`), `media_controls`, `header_menu`, `scrollbar`, `interaction` (`virtual_list`, `ModalScope`), `text_field` (`TextField`), `document` (`DocumentField`, feature `document`) | Reusable interactive controls, embedded Material Symbols icons, fields, virtualized lists, scrollbars, and menus |
+| `surfaces` | `chrome` (`titlebar_shell`, `window_frame`, `header_*`, `sidebar_rail`, `splitter_*`, `panel_widths`), `work_surface` (`WorkSurface`, `SurfaceSide`), `island` (`Island`, `IslandAnchor`, `IslandState`), `overlay` (`modal_backdrop`, `modal_card`), `presence` | Window chrome, continuous work surfaces with animated contextual regions, expandable islands, overlays, and temporary surface lifecycle |
+| `motion` | `MotionValue`, `CONTROL`, `ENTER`, `LEAVE`, `MORPH`, reduced-motion helpers | Shared animation, interruptible retargeting, and contextual chrome transitions |
+| `appearance` | `theme` (`DesktopTheme`, `Palette`, `Shape`, `Density`, `TypeScale`, `color`, `canvas_bg`, `scale_font`), `sync` (`start_theme_sync`, `start_theme_sync_with_preview`, `choose_shared_theme`, `choose_shared_font_scale`) | Semantic styling, scaled typography, and live inherited `bd-theme` appearance |
 
 ## Build & verify
 

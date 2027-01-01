@@ -281,81 +281,87 @@ impl Icon {
     /// Raw SVG bytes for this icon.
     pub const fn svg_bytes(self) -> &'static [u8] {
         match self {
-            Self::Menu => include_bytes!("../assets/icons/material-symbols/menu.svg"),
-            Self::Files => include_bytes!("../assets/icons/material-symbols/folder.svg"),
+            Self::Menu => include_bytes!("../../assets/icons/material-symbols/menu.svg"),
+            Self::Files => include_bytes!("../../assets/icons/material-symbols/folder.svg"),
             Self::PanelLeft => {
-                include_bytes!("../assets/icons/material-symbols/left_panel_open.svg")
+                include_bytes!("../../assets/icons/material-symbols/left_panel_open.svg")
             }
             Self::PanelRight => {
-                include_bytes!("../assets/icons/material-symbols/right_panel_open.svg")
+                include_bytes!("../../assets/icons/material-symbols/right_panel_open.svg")
             }
-            Self::Git => include_bytes!("../assets/icons/material-symbols/fork_right.svg"),
-            Self::Review => include_bytes!("../assets/icons/material-symbols/fact_check.svg"),
-            Self::Preview => include_bytes!("../assets/icons/material-symbols/visibility.svg"),
-            Self::Mic => include_bytes!("../assets/icons/material-symbols/mic.svg"),
-            Self::Settings => include_bytes!("../assets/icons/material-symbols/settings.svg"),
-            Self::Search => include_bytes!("../assets/icons/material-symbols/search.svg"),
-            Self::Plus => include_bytes!("../assets/icons/material-symbols/add.svg"),
-            Self::Minus => include_bytes!("../assets/icons/material-symbols/remove.svg"),
-            Self::Refresh => include_bytes!("../assets/icons/material-symbols/refresh.svg"),
-            Self::Expand => include_bytes!("../assets/icons/material-symbols/open_in_full.svg"),
-            Self::Focus => include_bytes!("../assets/icons/material-symbols/fullscreen.svg"),
-            Self::Send => include_bytes!("../assets/icons/material-symbols/send.svg"),
-            Self::Back => include_bytes!("../assets/icons/material-symbols/arrow_back.svg"),
-            Self::Sparkle => include_bytes!("../assets/icons/material-symbols/auto_awesome.svg"),
-            Self::Check => include_bytes!("../assets/icons/material-symbols/check.svg"),
-            Self::Close => include_bytes!("../assets/icons/material-symbols/close.svg"),
-            Self::Minimize => include_bytes!("../assets/icons/material-symbols/minimize.svg"),
-            Self::Maximize => include_bytes!("../assets/icons/material-symbols/crop_square.svg"),
-            Self::Bell => include_bytes!("../assets/icons/material-symbols/notifications.svg"),
-            Self::Speaker => include_bytes!("../assets/icons/material-symbols/volume_up.svg"),
-            Self::SpeakerMuted => include_bytes!("../assets/icons/material-symbols/volume_off.svg"),
-            Self::Network => include_bytes!("../assets/icons/material-symbols/wifi.svg"),
-            Self::Restore => include_bytes!("../assets/icons/material-symbols/filter_none.svg"),
-            Self::Apps => include_bytes!("../assets/icons/material-symbols/apps.svg"),
-            Self::Calendar => include_bytes!("../assets/icons/material-symbols/calendar_today.svg"),
+            Self::Git => include_bytes!("../../assets/icons/material-symbols/fork_right.svg"),
+            Self::Review => include_bytes!("../../assets/icons/material-symbols/fact_check.svg"),
+            Self::Preview => include_bytes!("../../assets/icons/material-symbols/visibility.svg"),
+            Self::Mic => include_bytes!("../../assets/icons/material-symbols/mic.svg"),
+            Self::Settings => include_bytes!("../../assets/icons/material-symbols/settings.svg"),
+            Self::Search => include_bytes!("../../assets/icons/material-symbols/search.svg"),
+            Self::Plus => include_bytes!("../../assets/icons/material-symbols/add.svg"),
+            Self::Minus => include_bytes!("../../assets/icons/material-symbols/remove.svg"),
+            Self::Refresh => include_bytes!("../../assets/icons/material-symbols/refresh.svg"),
+            Self::Expand => include_bytes!("../../assets/icons/material-symbols/open_in_full.svg"),
+            Self::Focus => include_bytes!("../../assets/icons/material-symbols/fullscreen.svg"),
+            Self::Send => include_bytes!("../../assets/icons/material-symbols/send.svg"),
+            Self::Back => include_bytes!("../../assets/icons/material-symbols/arrow_back.svg"),
+            Self::Sparkle => include_bytes!("../../assets/icons/material-symbols/auto_awesome.svg"),
+            Self::Check => include_bytes!("../../assets/icons/material-symbols/check.svg"),
+            Self::Close => include_bytes!("../../assets/icons/material-symbols/close.svg"),
+            Self::Minimize => include_bytes!("../../assets/icons/material-symbols/minimize.svg"),
+            Self::Maximize => include_bytes!("../../assets/icons/material-symbols/crop_square.svg"),
+            Self::Bell => include_bytes!("../../assets/icons/material-symbols/notifications.svg"),
+            Self::Speaker => include_bytes!("../../assets/icons/material-symbols/volume_up.svg"),
+            Self::SpeakerMuted => {
+                include_bytes!("../../assets/icons/material-symbols/volume_off.svg")
+            }
+            Self::Network => include_bytes!("../../assets/icons/material-symbols/wifi.svg"),
+            Self::Restore => include_bytes!("../../assets/icons/material-symbols/filter_none.svg"),
+            Self::Apps => include_bytes!("../../assets/icons/material-symbols/apps.svg"),
+            Self::Calendar => {
+                include_bytes!("../../assets/icons/material-symbols/calendar_today.svg")
+            }
             Self::Power => {
-                include_bytes!("../assets/icons/material-symbols/power_settings_new.svg")
+                include_bytes!("../../assets/icons/material-symbols/power_settings_new.svg")
             }
-            Self::Bluetooth => include_bytes!("../assets/icons/material-symbols/bluetooth.svg"),
-            Self::Battery => include_bytes!("../assets/icons/material-symbols/battery_5_bar.svg"),
-            Self::MoreVert => include_bytes!("../assets/icons/material-symbols/more_vert.svg"),
-            Self::Lock => include_bytes!("../assets/icons/material-symbols/lock.svg"),
-            Self::Play => include_bytes!("../assets/icons/material-symbols/play_arrow.svg"),
-            Self::Pause => include_bytes!("../assets/icons/material-symbols/pause.svg"),
-            Self::GridView => include_bytes!("../assets/icons/material-symbols/grid_view.svg"),
-            Self::ViewList => include_bytes!("../assets/icons/material-symbols/view_list.svg"),
-            Self::Replay10 => include_bytes!("../assets/icons/material-symbols/replay_10.svg"),
-            Self::Forward10 => include_bytes!("../assets/icons/material-symbols/forward_10.svg"),
+            Self::Bluetooth => include_bytes!("../../assets/icons/material-symbols/bluetooth.svg"),
+            Self::Battery => {
+                include_bytes!("../../assets/icons/material-symbols/battery_5_bar.svg")
+            }
+            Self::MoreVert => include_bytes!("../../assets/icons/material-symbols/more_vert.svg"),
+            Self::Lock => include_bytes!("../../assets/icons/material-symbols/lock.svg"),
+            Self::Play => include_bytes!("../../assets/icons/material-symbols/play_arrow.svg"),
+            Self::Pause => include_bytes!("../../assets/icons/material-symbols/pause.svg"),
+            Self::GridView => include_bytes!("../../assets/icons/material-symbols/grid_view.svg"),
+            Self::ViewList => include_bytes!("../../assets/icons/material-symbols/view_list.svg"),
+            Self::Replay10 => include_bytes!("../../assets/icons/material-symbols/replay_10.svg"),
+            Self::Forward10 => include_bytes!("../../assets/icons/material-symbols/forward_10.svg"),
             Self::SkipPrevious => {
-                include_bytes!("../assets/icons/material-symbols/skip_previous.svg")
+                include_bytes!("../../assets/icons/material-symbols/skip_previous.svg")
             }
-            Self::SkipNext => include_bytes!("../assets/icons/material-symbols/skip_next.svg"),
-            Self::Shuffle => include_bytes!("../assets/icons/material-symbols/shuffle.svg"),
-            Self::Repeat => include_bytes!("../assets/icons/material-symbols/repeat.svg"),
-            Self::RepeatOne => include_bytes!("../assets/icons/material-symbols/repeat_one.svg"),
-            Self::ArrowUp => include_bytes!("../assets/icons/material-symbols/arrow_upward.svg"),
+            Self::SkipNext => include_bytes!("../../assets/icons/material-symbols/skip_next.svg"),
+            Self::Shuffle => include_bytes!("../../assets/icons/material-symbols/shuffle.svg"),
+            Self::Repeat => include_bytes!("../../assets/icons/material-symbols/repeat.svg"),
+            Self::RepeatOne => include_bytes!("../../assets/icons/material-symbols/repeat_one.svg"),
+            Self::ArrowUp => include_bytes!("../../assets/icons/material-symbols/arrow_upward.svg"),
             Self::NewFolder => {
-                include_bytes!("../assets/icons/material-symbols/create_new_folder.svg")
+                include_bytes!("../../assets/icons/material-symbols/create_new_folder.svg")
             }
-            Self::Home => include_bytes!("../assets/icons/material-symbols/home.svg"),
-            Self::Document => include_bytes!("../assets/icons/material-symbols/description.svg"),
-            Self::Download => include_bytes!("../assets/icons/material-symbols/download.svg"),
-            Self::Image => include_bytes!("../assets/icons/material-symbols/image.svg"),
-            Self::Music => include_bytes!("../assets/icons/material-symbols/music_note.svg"),
-            Self::HardDrive => include_bytes!("../assets/icons/material-symbols/hard_drive.svg"),
-            Self::Bookmark => include_bytes!("../assets/icons/material-symbols/bookmark.svg"),
-            Self::Trash => include_bytes!("../assets/icons/material-symbols/delete.svg"),
+            Self::Home => include_bytes!("../../assets/icons/material-symbols/home.svg"),
+            Self::Document => include_bytes!("../../assets/icons/material-symbols/description.svg"),
+            Self::Download => include_bytes!("../../assets/icons/material-symbols/download.svg"),
+            Self::Image => include_bytes!("../../assets/icons/material-symbols/image.svg"),
+            Self::Music => include_bytes!("../../assets/icons/material-symbols/music_note.svg"),
+            Self::HardDrive => include_bytes!("../../assets/icons/material-symbols/hard_drive.svg"),
+            Self::Bookmark => include_bytes!("../../assets/icons/material-symbols/bookmark.svg"),
+            Self::Trash => include_bytes!("../../assets/icons/material-symbols/delete.svg"),
             Self::ChevronRight => {
-                include_bytes!("../assets/icons/material-symbols/chevron_right.svg")
+                include_bytes!("../../assets/icons/material-symbols/chevron_right.svg")
             }
-            Self::SplitRight => include_bytes!("../assets/icons/baby-dragon/split_right.svg"),
-            Self::SplitDown => include_bytes!("../assets/icons/baby-dragon/split_down.svg"),
-            Self::Contrast => include_bytes!("../assets/icons/baby-dragon/contrast.svg"),
-            Self::Monitor => include_bytes!("../assets/icons/baby-dragon/monitor.svg"),
-            Self::Keyboard => include_bytes!("../assets/icons/baby-dragon/keyboard.svg"),
-            Self::Mouse => include_bytes!("../assets/icons/baby-dragon/mouse.svg"),
-            Self::PanelBottom => include_bytes!("../assets/icons/baby-dragon/panel_bottom.svg"),
+            Self::SplitRight => include_bytes!("../../assets/icons/baby-dragon/split_right.svg"),
+            Self::SplitDown => include_bytes!("../../assets/icons/baby-dragon/split_down.svg"),
+            Self::Contrast => include_bytes!("../../assets/icons/baby-dragon/contrast.svg"),
+            Self::Monitor => include_bytes!("../../assets/icons/baby-dragon/monitor.svg"),
+            Self::Keyboard => include_bytes!("../../assets/icons/baby-dragon/keyboard.svg"),
+            Self::Mouse => include_bytes!("../../assets/icons/baby-dragon/mouse.svg"),
+            Self::PanelBottom => include_bytes!("../../assets/icons/baby-dragon/panel_bottom.svg"),
         }
     }
 
