@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Exercise the continuous surface in a private real graphical session."""
+from pathlib import Path
+import sys
+
+from PIL import ImageChops
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bd-testkit"))
+from bd_testkit import run
+
+
+def test(kit):
+    desktop = kit.desktop()
+    desktop.app("surface_gallery")
+    window, = desktop.windows(1)
+    # Edit the persistent field and scroll the work before opening the inspector.
+    window.click(160, 120)
+    desktop.key("ctrl+a")
+    desktop.type("surface motion")
+    desktop.scroll(window.x + 300, window.y + 350, 8)
+    desktop.move(window.x + 100, window.y + 200)
+    closed = window.image("surface-closed")
+    window.click(window.width - 20, 64)
+    desktop.move(window.x + 100, window.y + 200)
+    opened = window.image("surface-open")
+    assert ImageChops.difference(closed, opened).getbbox(), "inspector did not open"
+    # Typing immediately after opening must still edit the same focused field.
+    desktop.key("x")
+    edited = window.image("surface-open-edited")
+    detail = (window.width - 290, 132, window.width - 45, 170)
+    assert ImageChops.difference(opened.crop(detail), edited.crop(detail)).getbbox(), "focus did not remain with the document field"
+    window.click(window.width - 20, 64)
+    desktop.move(window.x + 100, window.y + 200)
+    restored = window.image("surface-restored")
+    # Work content stays at the same scroll position across both layouts.
+    box = (30, 190, min(window.width - 320, 430), window.height - 50)
+    assert not ImageChops.difference(closed.crop(box), restored.crop(box)).getbbox(), "work viewport changed"
+    print("PASS continuous surface opens, closes and preserves work viewport")
+
+
+run(test, {"bd-gui": ["example:surface_gallery"]})

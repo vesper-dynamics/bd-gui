@@ -141,3 +141,9 @@ to `HeaderMenuState`; its return value indicates collapse and lets the host
 restore focus to its work surface. The host owns the actual group actions and
 uses `header_menu_dropdown` for its anchored menu. A simple popup does not
 need an inline group strip.
+
+## Continuous work surfaces
+
+`WorkSurface` composes a window-wide primary work view and a leading or trailing contextual region. Applications supply persistent content and the expanded intent, not animation frames. The shared surface interpolates the region's real layout width, retains a discoverable edge toggle, clamps the expansion to the available space, and respects reduced motion. Reversing direction retargets from the displayed position. The original view and its scroll handle remain in place; pointer activation of the rail does not take keyboard focus from the work. The contextual body's own state belongs to the host.
+
+The first reference is `cargo run --release --locked --example surface_gallery` (`./scripts/gui --surface` in bd-showcase). `./scripts/surface-smoke` exercises the real window, edited title, retained input focus, and restored scroll position in a private compositor.

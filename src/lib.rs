@@ -24,6 +24,7 @@ pub mod theme;
 pub mod theme_sync;
 pub mod tiles;
 pub mod ui;
+pub mod work_surface;
 
 pub use actions::{ActionAvailability, action_button, keyboard_group};
 pub use app::{
@@ -62,6 +63,7 @@ pub use theme_sync::{
 };
 pub use tiles::{note, slider, tile, tile_title};
 pub use ui::prelude;
+pub use work_surface::{SurfaceSide, WorkSurface};
 
 use gpui::{App, Bounds, WindowBounds, WindowOptions, px, size};
 
