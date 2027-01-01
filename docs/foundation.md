@@ -4,7 +4,7 @@ This is the development API checkpoint for Baby Dragon applications and a future
 
 | Contract | Owner | Use |
 | --- | --- | --- |
-| Semantic roles, palette and type tokens | `appearance/theme.rs`, `appearance/sync.rs` | Stable lowercase theme IDs, consistent colors and contrast-tested common text pairs. The broker syncs explicitly persisted typography; scaled text geometry is owned by shared controls, not arbitrary fixed app layout. |
+| Semantic appearance, surfaces, typography, spacing, shape & states | `appearance/{theme,surfaces,typography,layout,shape,states,sync}.rs` | Stable lowercase theme IDs (`Dragon` default, 15 dark/light palettes), WCAG AA contrast-tested `SurfaceRole` hierarchy, scaled `TextRole` typography, `Space`/`Density` proportions preserving usable hit targets, `Shape`/`BorderRole`/`Elevation` depth, and `ControlTone`/`InteractionState` (resting, hover, pressed, selected, coexisting focus ring, disabled). |
 | Application & window lifecycle | `runtime/app.rs`, `runtime/surface/mod.rs` | `RuntimeApp` (`ShutdownPolicy`, automatic theme sync), validated `AppWindowSpec` (title, transparency, fullscreen, display), primary/secondary window opening and weak-entity close guards. |
 | Desktop layers & native surfaces | `runtime/surface/desktop.rs`, `runtime/lifecycle.rs` | Explicit background, full-span panel, centered dock, passive notification/edge overlay, detached popover and launcher requests with validated `LayerMargins` and `LayerKeyboard`, plus shared surface open/dismiss/toggle/input-region/painted-handoff helpers. |
 | Display integration | `runtime/display.rs` | Connected/primary/window `DisplayInfo`, logical bounds, available insets, scale factor, and bounds/display change observation. |

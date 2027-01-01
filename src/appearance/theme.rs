@@ -1,64 +1,14 @@
-//! Desktop palettes, semantic colors, and diff/typography tokens for `bd-gui`.
+//! Desktop palettes, semantic colors, and WCAG contrast verification for `bd-gui`.
 use bd_theme::{Ink, Role, Theme, settings::FontScale};
-use gpui::{Hsla, Pixels, px, rgb};
+use gpui::{Hsla, Pixels, Rgba, rgb};
 use std::sync::atomic::{AtomicU8, AtomicU16, Ordering};
+
+pub use super::layout::{Density, active_density, set_density};
+pub use super::shape::Shape;
+pub use super::typography::TypeScale;
 
 static ACTIVE_THEME: AtomicU8 = AtomicU8::new(0);
 static ACTIVE_FONT_SCALE: AtomicU16 = AtomicU16::new(100);
-static ACTIVE_DENSITY: AtomicU8 = AtomicU8::new(0);
-
-/// Interface spacing density shared across Baby Dragon applications.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Density {
-    /// Balanced default spacing and comfortable pointer/touch targets.
-    #[default]
-    Comfortable,
-    /// Tighter vertical rhythm for information-dense workspaces.
-    Compact,
-}
-
-impl Density {
-    /// Stable identifier for saved preferences.
-    pub const fn id(self) -> &'static str {
-        match self {
-            Self::Comfortable => "comfortable",
-            Self::Compact => "compact",
-        }
-    }
-
-    /// Standard control row height in logical pixels.
-    pub fn row_height(self) -> Pixels {
-        match self {
-            Self::Comfortable => px(36.),
-            Self::Compact => px(30.),
-        }
-    }
-
-    /// Standard vertical padding for buttons and list items.
-    pub fn control_padding_y(self) -> Pixels {
-        match self {
-            Self::Comfortable => px(5.),
-            Self::Compact => px(3.),
-        }
-    }
-}
-
-/// Active UI density currently used by shared controls.
-pub fn active_density() -> Density {
-    match ACTIVE_DENSITY.load(Ordering::Relaxed) {
-        1 => Density::Compact,
-        _ => Density::Comfortable,
-    }
-}
-
-/// Set the active UI density for subsequent GPUI renders.
-pub fn set_density(density: Density) {
-    let code = match density {
-        Density::Comfortable => 0,
-        Density::Compact => 1,
-    };
-    ACTIVE_DENSITY.store(code, Ordering::Relaxed);
-}
 
 /// Current process-local UI font scale; shared sync updates it on confirmed writes.
 pub fn active_font_scale() -> FontScale {
@@ -118,12 +68,20 @@ pub struct Palette {
     pub panel: Hsla,
     /// Elevated card, composer, and input surface.
     pub raised: Hsla,
-    /// Pointer hover / pressed surface.
+    /// Floating popover, menu, and dialog surface.
+    pub overlay: Hsla,
+    /// Translucent scrim behind modal overlays.
+    pub scrim: Hsla,
+    /// Pointer hover surface.
     pub hover: Hsla,
+    /// Active pointer press surface (distinct from hover).
+    pub pressed: Hsla,
     /// Subtle 1px hairline border and divider color.
     pub border: Hsla,
     /// Secondary/muted label and gutter ink.
     pub muted: Hsla,
+    /// Reduced-emphasis ink for unavailable controls.
+    pub disabled: Hsla,
     /// Active selection / focus pill fill.
     pub focus: Hsla,
     /// Primary accent (headings, focus rings, active glyphs).
@@ -210,6 +168,11 @@ impl DesktopTheme {
         }
     }
 
+    /// Whether this theme uses a light background polarity.
+    pub const fn is_light(self) -> bool {
+        matches!(self, Self::Light | Self::Dawn | Self::Arctic)
+    }
+
     /// Cycle in chooser order without mutating saved preferences.
     pub fn next(self) -> Self {
         Self::ALL[(self as usize + 1) % Self::ALL.len()]
@@ -229,9 +192,19 @@ impl DesktopTheme {
                 canvas: rgb(0x090708).into(),
                 panel: rgb(0x130c0e).into(),
                 raised: rgb(0x1e1014).into(),
+                overlay: rgb(0x251318).into(),
+                scrim: Rgba {
+                    r: 0.02,
+                    g: 0.01,
+                    b: 0.01,
+                    a: 0.62,
+                }
+                .into(),
                 hover: rgb(0x30171c).into(),
+                pressed: rgb(0x3b1b22).into(),
                 border: rgb(0x49252b).into(),
                 muted: rgb(0xbca6a9).into(),
+                disabled: rgb(0x7c686b).into(),
                 focus: rgb(0x3e131b).into(),
                 accent: rgb(0xec737d).into(),
                 success: rgb(0x8bd9ae).into(),
@@ -248,9 +221,19 @@ impl DesktopTheme {
                 canvas: rgb(0x111318).into(),
                 panel: rgb(0x191c22).into(),
                 raised: rgb(0x232730).into(),
+                overlay: rgb(0x2a2f3a).into(),
+                scrim: Rgba {
+                    r: 0.03,
+                    g: 0.04,
+                    b: 0.06,
+                    a: 0.58,
+                }
+                .into(),
                 hover: rgb(0x2d323d).into(),
+                pressed: rgb(0x363d4a).into(),
                 border: rgb(0x3a404d).into(),
                 muted: rgb(0x9ea5b4).into(),
+                disabled: rgb(0x6d7483).into(),
                 focus: rgb(0x243b5c).into(),
                 accent: rgb(0xa8c7fa).into(),
                 success: rgb(0x81c995).into(),
@@ -267,9 +250,19 @@ impl DesktopTheme {
                 canvas: rgb(0xf1f3f7).into(),
                 panel: rgb(0xf8f9fc).into(),
                 raised: rgb(0xffffff).into(),
+                overlay: rgb(0xffffff).into(),
+                scrim: Rgba {
+                    r: 0.08,
+                    g: 0.10,
+                    b: 0.15,
+                    a: 0.28,
+                }
+                .into(),
                 hover: rgb(0xe6eaf2).into(),
+                pressed: rgb(0xd9e0ec).into(),
                 border: rgb(0xd0d6e2).into(),
                 muted: rgb(0x5a6270).into(),
+                disabled: rgb(0x858d9b).into(),
                 focus: rgb(0xd6e4fa).into(),
                 accent: rgb(0x1a56b0).into(),
                 success: rgb(0x186a3b).into(),
@@ -286,9 +279,19 @@ impl DesktopTheme {
                 canvas: rgb(0x131116).into(),
                 panel: rgb(0x1a161c).into(),
                 raised: rgb(0x252029).into(),
+                overlay: rgb(0x2d2732).into(),
+                scrim: Rgba {
+                    r: 0.04,
+                    g: 0.03,
+                    b: 0.05,
+                    a: 0.60,
+                }
+                .into(),
                 hover: rgb(0x332b38).into(),
+                pressed: rgb(0x3e3445).into(),
                 border: rgb(0x3e3543).into(),
                 muted: rgb(0xa398ab).into(),
+                disabled: rgb(0x73697a).into(),
                 focus: rgb(0x4e394b).into(),
                 accent: rgb(0xd2a8e8).into(),
                 success: rgb(0x8adebf).into(),
@@ -305,9 +308,19 @@ impl DesktopTheme {
                 canvas: rgb(0x111216).into(),
                 panel: rgb(0x16171d).into(),
                 raised: rgb(0x20222a).into(),
+                overlay: rgb(0x272a34).into(),
+                scrim: Rgba {
+                    r: 0.03,
+                    g: 0.03,
+                    b: 0.05,
+                    a: 0.60,
+                }
+                .into(),
                 hover: rgb(0x2d303c).into(),
+                pressed: rgb(0x373b49).into(),
                 border: rgb(0x363946).into(),
                 muted: rgb(0x9ca0b0).into(),
+                disabled: rgb(0x6c7080).into(),
                 focus: rgb(0x373c54).into(),
                 accent: rgb(0xb4befe).into(),
                 success: rgb(0xa6e3a1).into(),
@@ -324,9 +337,19 @@ impl DesktopTheme {
                 canvas: rgb(0xf4f0ec).into(),
                 panel: rgb(0xfaf7f4).into(),
                 raised: rgb(0xffffff).into(),
+                overlay: rgb(0xffffff).into(),
+                scrim: Rgba {
+                    r: 0.12,
+                    g: 0.09,
+                    b: 0.14,
+                    a: 0.28,
+                }
+                .into(),
                 hover: rgb(0xede6df).into(),
+                pressed: rgb(0xe2d8ce).into(),
                 border: rgb(0xdcd3ca).into(),
                 muted: rgb(0x6e6473).into(),
+                disabled: rgb(0x938998).into(),
                 focus: rgb(0xe7d9e8).into(),
                 accent: rgb(0x7c3f99).into(),
                 success: rgb(0x1f7a5a).into(),
@@ -377,13 +400,24 @@ fn shared_palette(theme: Theme) -> Palette {
     let success = fg(Role::Success);
     let alert = fg(Role::Alert);
     let error = fg(Role::Error);
+    let light = relative_luminance(canvas) > 0.5;
     Palette {
         canvas,
         panel: tint(canvas, accent, 0.035),
         raised: tint(canvas, accent, 0.065),
+        overlay: tint(canvas, accent, if light { 0.04 } else { 0.095 }),
+        scrim: Rgba {
+            r: 0.04,
+            g: 0.05,
+            b: 0.08,
+            a: if light { 0.28 } else { 0.60 },
+        }
+        .into(),
         hover: tint(canvas, accent, 0.10),
+        pressed: tint(canvas, accent, 0.15),
         border: tint(canvas, accent, 0.20),
         muted,
+        disabled: tint(muted, canvas, 0.35),
         focus: tint(canvas, accent, 0.14),
         accent,
         success,
@@ -399,16 +433,35 @@ fn shared_palette(theme: Theme) -> Palette {
 }
 
 fn tint(base: Hsla, accent: Hsla, amount: f32) -> Hsla {
-    let a = gpui::Rgba::from(base);
-    let b = gpui::Rgba::from(accent);
+    let a = Rgba::from(base);
+    let b = Rgba::from(accent);
     let mix = |x, y| x + (y - x) * amount;
-    gpui::Rgba {
+    Rgba {
         r: mix(a.r, b.r),
         g: mix(a.g, b.g),
         b: mix(a.b, b.b),
         a: 1.0,
     }
     .into()
+}
+
+pub(crate) fn relative_luminance(color: Hsla) -> f32 {
+    let rgb = Rgba::from(color);
+    let linear = |c: f32| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b)
+}
+
+/// WCAG 2.2 relative contrast ratio between two opaque colors (`1.0..=21.0`).
+pub fn contrast_ratio(a: Hsla, b: Hsla) -> f32 {
+    let a = relative_luminance(a);
+    let b = relative_luminance(b);
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
 impl Palette {
@@ -418,9 +471,11 @@ impl Palette {
         match role {
             Panel => self.panel,
             Raised => self.raised,
-            Hover | Pressed => self.hover,
+            Hover => self.hover,
+            Pressed => self.pressed,
             Border | Grid => self.border,
-            Muted | Comment | Gutter | Disabled => self.muted,
+            Muted | Comment | Gutter => self.muted,
+            Disabled => self.disabled,
             Focus | FocusMatch => self.focus,
             Accent | Active | Info | Caret | Keyword | Match | Series1 => self.accent,
             Literal | Success | Series2 => self.success,
@@ -428,85 +483,6 @@ impl Palette {
             Diagnostic | Error | Series4 => self.error,
             Code | Body => self.body,
         }
-    }
-}
-
-/// Consistent typography size scale for Baby Dragon desktop apps.
-#[derive(Debug, Clone, Copy)]
-pub struct TypeScale;
-
-impl TypeScale {
-    /// Compact badge and metadata text (`11px`).
-    pub const XS: Pixels = px(11.);
-    /// Secondary labels and captions (`12px`).
-    pub const SM: Pixels = px(12.);
-    /// Standard UI control and list text (`13px`).
-    pub const BASE: Pixels = px(13.);
-    /// Panel titles and body copy (`14px`).
-    pub const MD: Pixels = px(14.);
-    /// Prominent view headings (`18px`).
-    pub const LG: Pixels = px(18.);
-    /// Document and modal hero titles (`22px`).
-    pub const XL: Pixels = px(22.);
-
-    /// Scaled badge/metadata text. Legacy constants above remain unscaled.
-    pub fn xs() -> Pixels {
-        scale_font(Self::XS)
-    }
-    /// Scaled secondary text.
-    pub fn sm() -> Pixels {
-        scale_font(Self::SM)
-    }
-    /// Scaled standard UI text.
-    pub fn base() -> Pixels {
-        scale_font(Self::BASE)
-    }
-    /// Scaled body/panel text.
-    pub fn md() -> Pixels {
-        scale_font(Self::MD)
-    }
-    /// Scaled prominent heading.
-    pub fn lg() -> Pixels {
-        scale_font(Self::LG)
-    }
-    /// Scaled document/modal hero title.
-    pub fn xl() -> Pixels {
-        scale_font(Self::XL)
-    }
-}
-
-/// Shared Material-inspired corner radius scale for outer surfaces and controls.
-pub struct Shape;
-
-impl Shape {
-    /// Extra-small corner radius (`4px`) for keycaps and tight inline indicators.
-    pub fn xs() -> Pixels {
-        px(4.)
-    }
-
-    /// Small corner radius (`8px`) for compact rows and nested chips.
-    pub fn sm() -> Pixels {
-        px(8.)
-    }
-
-    /// Medium corner radius (`12px`) for buttons, inputs, and segmented controls.
-    pub fn md() -> Pixels {
-        px(12.)
-    }
-
-    /// Large corner radius (`16px`) for cards, menus, and popovers.
-    pub fn lg() -> Pixels {
-        px(16.)
-    }
-
-    /// Extra-large corner radius (`24px`) for primary floating panels and sheets.
-    pub fn xl() -> Pixels {
-        px(24.)
-    }
-
-    /// Full pill radius (`9999px`) for switches, badges, and floating islands.
-    pub fn full() -> Pixels {
-        px(9999.)
     }
 }
 
@@ -543,37 +519,46 @@ pub fn canvas_bg() -> Hsla {
 mod tests {
     use super::*;
 
-    fn luminance(color: Hsla) -> f32 {
-        let rgb = gpui::Rgba::from(color);
-        let linear = |c: f32| {
-            if c <= 0.04045 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b)
-    }
-
-    fn contrast(a: Hsla, b: Hsla) -> f32 {
-        let a = luminance(a);
-        let b = luminance(b);
-        (a.max(b) + 0.05) / (a.min(b) + 0.05)
-    }
-
     #[test]
     fn palette_text_pairs_have_at_least_four_point_five_contrast() {
         for theme in DesktopTheme::ALL {
             assert_eq!(DesktopTheme::from_id(theme.id()), Some(theme));
             assert_eq!(DesktopTheme::from_id(theme.label()), Some(theme));
             let p = theme.palette();
+            assert_eq!(
+                theme.is_light(),
+                relative_luminance(p.canvas) > 0.5,
+                "{theme:?} polarity mismatch"
+            );
+            assert_ne!(
+                p.hover, p.pressed,
+                "{theme:?} hover and pressed must differ"
+            );
             for fg in [p.body, p.muted, p.accent, p.success, p.alert, p.error] {
-                for bg in [p.canvas, p.panel, p.raised] {
-                    assert!(contrast(fg, bg) >= 4.5, "{theme:?}: {}", contrast(fg, bg));
+                for bg in [p.canvas, p.panel, p.raised, p.overlay] {
+                    assert!(
+                        contrast_ratio(fg, bg) >= 4.5,
+                        "{theme:?}: {}",
+                        contrast_ratio(fg, bg)
+                    );
                 }
             }
-            assert!(contrast(p.body, p.focus) >= 4.5, "{theme:?} body/focus");
-            assert!(contrast(p.accent, p.focus) >= 4.5, "{theme:?} accent/focus");
+            assert!(
+                contrast_ratio(p.body, p.focus) >= 4.5,
+                "{theme:?} body/focus"
+            );
+            assert!(
+                contrast_ratio(p.accent, p.focus) >= 4.5,
+                "{theme:?} accent/focus"
+            );
+            assert!(
+                contrast_ratio(p.body, p.hover) >= 4.5,
+                "{theme:?} body/hover"
+            );
+            assert!(
+                contrast_ratio(p.body, p.pressed) >= 4.5,
+                "{theme:?} body/pressed"
+            );
         }
         assert_eq!(DesktopTheme::from_id("unknown"), None);
         let mut theme = DesktopTheme::default();

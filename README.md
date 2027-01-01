@@ -22,7 +22,7 @@ With Rust 1.100.1 and the Baby Dragon sibling checkouts available:
 cargo run --locked --features document --example gallery
 ```
 
-The gallery is also exposed by [bd-showcase](https://github.com/vesper-dynamics/bd-showcase)'s `./scripts/gui`. Try the animated work surface with `cargo run --release --locked --example surface_gallery`. Edit the title, scroll the content, and open or close the inspector using its edge toggle. Try the expandable activity island with `cargo run --release --locked --example island_gallery`. All examples are synthetic. See the [Baby Dragon integration map](https://github.com/vesper-dynamics/baby-dragon) for checkout layout.
+The gallery is also exposed by [bd-showcase](https://github.com/vesper-dynamics/bd-showcase)'s `./scripts/gui`. Try the visual language and state reference with `cargo run --locked --example appearance_gallery` (or `-- --headless` for dark/light contrast verification). Try the animated work surface with `cargo run --release --locked --example surface_gallery`. Edit the title, scroll the content, and open or close the inspector using its edge toggle. Try the expandable activity island with `cargo run --release --locked --example island_gallery`. All examples are synthetic. See the [Baby Dragon integration map](https://github.com/vesper-dynamics/baby-dragon) for checkout layout.
 
 ## Foundation checkpoint
 
@@ -39,7 +39,7 @@ New applications should start from [the foundation contract](docs/foundation.md)
 | `components` | `controls`, `icons` (`Icon`, `IconAssets`, `icon_view`, `icon_button`), `tiles` (`tile`, `slider`), `media_controls`, `header_menu`, `scrollbar`, `interaction` (`virtual_list`, `ModalScope`), `text_field` (`TextField`), `document` (`DocumentField`, feature `document`) | Reusable interactive controls, embedded Material Symbols icons, fields, virtualized lists, scrollbars, and menus |
 | `surfaces` | `chrome` (`titlebar_shell`, `window_frame`, `header_*`, `sidebar_rail`, `splitter_*`, `panel_widths`), `work_surface` (`WorkSurface`, `SurfaceSide`), `island` (`Island`, `IslandAnchor`, `IslandState`), `overlay` (`modal_backdrop`, `modal_card`), `presence` | Window chrome, continuous work surfaces with animated contextual regions, expandable islands, overlays, and temporary surface lifecycle |
 | `motion` | `MotionValue`, `CONTROL`, `ENTER`, `LEAVE`, `MORPH`, reduced-motion helpers | Shared animation, interruptible retargeting, and contextual chrome transitions |
-| `appearance` | `theme` (`DesktopTheme`, `Palette`, `Shape`, `Density`, `TypeScale`, `color`, `canvas_bg`, `scale_font`), `sync` (`start_theme_sync`, `start_theme_sync_with_preview`, `choose_shared_theme`, `choose_shared_font_scale`) | Semantic styling, scaled typography, and live inherited `bd-theme` appearance |
+| `appearance` | `theme` (`DesktopTheme`, `Palette`, `color`, `canvas_bg`, `contrast_ratio`), `surfaces` (`SurfaceRole`, `SurfaceTokens`, `apply_surface`), `typography` (`TypeScale`, `TextRole`, `TextStyle`, `apply_text`), `layout` (`Space`, `Density`), `shape` (`Shape`, `BorderRole`, `Elevation`, `apply_elevation`), `states` (`ControlTone`, `ControlState`, `InteractionState`, `StateStyle`, `apply_state`), `sync` (`start_theme_sync*`, `choose_shared_*`) | Semantic surface hierarchy, typography scale, spacing/density, shape/borders/elevation, interactive component states, and live inherited `bd-theme` appearance |
 
 ## Build & verify
 

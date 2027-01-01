@@ -32,10 +32,13 @@ pub use surfaces::{chrome as layout, island, overlay, presence, work_surface};
 
 // Flat root re-exports for ergonomic imports and consumer compatibility.
 pub use appearance::{
-    Density, DesktopTheme, FontScale, Palette, Role, Shape, TypeScale, active_density,
-    active_font_scale, active_theme, canvas_bg, choose_shared_font_scale, choose_shared_theme,
-    color, palette, product_default_theme, scale_font, set_density, set_theme, start_theme_sync,
-    start_theme_sync_with_preview, theme_sync_error,
+    BorderRole, BorderStyle, ControlState, ControlTone, Density, DesktopTheme, Elevation,
+    ElevationStyle, FontScale, InteractionState, Palette, Role, Shape, Space, StateStyle,
+    SurfaceRole, SurfaceTokens, TextRole, TextStyle, TypeScale, active_density, active_font_scale,
+    active_theme, apply_elevation, apply_state, apply_surface, apply_text, border_style, canvas_bg,
+    choose_shared_font_scale, choose_shared_theme, color, contrast_ratio, control_state_style,
+    elevation_style, palette, product_default_theme, scale_font, set_density, set_theme,
+    start_theme_sync, start_theme_sync_with_preview, surface_tokens, text_style, theme_sync_error,
 };
 pub use components::{
     ButtonVariant, HeaderMenuIntent, Icon, IconAssets, TextField, badge, banner, button,
