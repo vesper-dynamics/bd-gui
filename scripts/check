@@ -11,6 +11,7 @@ if [ "$(uname -s)" = Linux ]; then
     env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --example foundation_check -- 150
     env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --example interaction_check
     env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --example header_menu_check
+    env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --example surface_interaction_check
     env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --example theme_sync_check
     env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --example appearance_gallery -- --headless
     env -u DISPLAY -u WAYLAND_DISPLAY cargo run --locked --quiet --example primitives_gallery -- --headless

@@ -5,22 +5,26 @@
 //! Run headless verification with `cargo run --locked --example surfaces_showcase -- --headless`.
 
 use bd_gui::{
-    AnchoredPopover, AppHeader, AppWindowSpec, BarDatum, ButtonVariant, HeaderMenuState, Icon,
-    ImmersiveSurface, Island, IslandAlignment, IslandAnchor, IslandState, PopoverAnchor,
-    PresentationMode, Role, ScrollAxis, ScrollPosition, SheetEdge, SideSheet, SortOrder, Space,
-    SplitWorkspace, SurfaceRole, TabItem, TableColumn, TextField, TextRole, WorkspaceIntent,
-    apply_surface, apply_text, bar_chart, button_variant, cluster, control_island, data_table,
-    header_menu_region, icon_button, keyboard_group, level_meter, line_graph, live_metric_card,
+    ActionAvailability, AnchoredPopover, AppHeader, AppWindowSpec, BarDatum, ButtonVariant,
+    HeaderMenuIntent, HeaderMenuState, Icon, ImmersiveSurface, Island, IslandAlignment,
+    IslandAnchor, IslandState, MenuEntry, MenuItem, PopoverPlacement, PopupMenu, PresentationMode,
+    Role, ScrollAxis, ScrollPosition, SheetEdge, SideSheet, SortOrder, Space, SplitWorkspace,
+    SurfaceRole, TabItem, TableColumn, TextField, TextRole, WorkspaceContent, WorkspaceIntent,
+    apply_surface, apply_text, attached_header_menu, bar_chart, button_variant, cluster,
+    control_island, data_table, header_menu_dropdown, icon_button,
+    interaction::ModalScope,
+    keyboard_group, level_meter, line_graph, live_metric_card,
     media_controls::{media_island, transport_button},
+    menu_value_row,
     motion::{LEAVE, MORPH, MotionPolicy},
     precision_knob,
     prelude::*,
     radial_gauge, region,
     runtime::{RuntimeApp, open_window},
-    scroll_area, scroll_to_y, scrubber, spacer, stack, status_indicator, tab_strip,
+    scroll_area, scroll_to_y, scrubber, select_field, spacer, stack, status_indicator, tab_strip,
     ui::{
-        App, Context, Entity, FocusHandle, IntoElement, KeyDownEvent, Keystroke, PlatformInput,
-        Render, ScrollHandle, Window, div, px,
+        App, Context, Entity, FocusHandle, IntoElement, KeyDownEvent, Keystroke, MouseButton,
+        MouseDownEvent, PlatformInput, Render, ScrollHandle, Window, div, px,
     },
     waveform_view, window_frame,
 };
@@ -63,6 +67,10 @@ struct SurfacesShowcase {
     activity_island: Island,
     island_state: IslandState,
     popover: AnchoredPopover,
+    context_menu: PopupMenu,
+    density_menu: PopupMenu,
+    density: usize,
+    clear_dialog: ModalScope,
     sheet: SideSheet,
     // Scene 1: Immersive Media Canvas
     immersive: ImmersiveSurface,
@@ -104,7 +112,11 @@ impl SurfacesShowcase {
             activity_island: Island::new(IslandAnchor::Bottom, (260., 40.), (420., 160.))
                 .with_alignment(IslandAlignment::Center),
             island_state: IslandState::Compact,
-            popover: AnchoredPopover::new(PopoverAnchor::TopRight, 260., 180., 16., 52., cx),
+            popover: AnchoredPopover::new(PopoverPlacement::BelowEnd, 260., cx),
+            context_menu: PopupMenu::new(PopoverPlacement::BelowStart, 220., cx),
+            density_menu: PopupMenu::new(PopoverPlacement::BelowStart, 200., cx),
+            density: 1,
+            clear_dialog: ModalScope::new(cx),
             sheet: SideSheet::new(SheetEdge::Trailing, 320., cx),
             immersive: ImmersiveSurface::new(Duration::from_secs(2)),
             playing: false,
@@ -154,13 +166,35 @@ impl SurfacesShowcase {
         opacity: f32,
         cx: &mut Context<Self>,
     ) -> bd_gui::ui::Div {
-        let groups = ["File", "View", "Surface"];
-        let left = header_menu_region(
+        let dropdown = self.header_menu.active_group.map(|group| {
+            let (label, shortcut) = [("Clear document…", ""), ("Toggle sidebar", "Ctrl+B")][group];
+            header_menu_dropdown().w(px(220.)).child(menu_value_row(
+                "menu-action",
+                label,
+                shortcut,
+                ActionAvailability::Ready,
+                cx.listener(move |this, _, window, cx| {
+                    this.header_menu.apply(HeaderMenuIntent::Dismiss);
+                    if group == 0 {
+                        this.clear_dialog.open(window, cx);
+                    } else {
+                        this.intent.leading_open = !this.intent.leading_open;
+                    }
+                    cx.notify();
+                }),
+            ))
+        });
+        let left = attached_header_menu(
             "showcase-menu",
-            px(220.),
+            px(if self.header_menu.is_expanded() {
+                100.
+            } else {
+                0.
+            }),
             &self.header_menu,
-            &groups,
-            div().child(apply_text(div(), TextRole::Label).child("Showcase")),
+            &["File", "View"],
+            div(),
+            dropdown,
             cx.listener(|this, intent, _, cx| {
                 this.header_menu.apply(*intent);
                 cx.notify();
@@ -168,20 +202,18 @@ impl SurfacesShowcase {
         );
         let right = cluster(Space::XS)
             .child(
-                icon_button(
-                    "hdr-popover",
-                    Icon::Bell,
-                    "Toggle anchored popover",
-                    self.popover.is_open(),
-                )
-                .on_click(cx.listener(|this, _, window, cx| {
-                    if this.popover.is_open() {
-                        this.popover.close(window, cx);
-                    } else {
-                        this.popover.open(window, cx);
-                    }
-                    cx.notify();
-                })),
+                self.popover.trigger(
+                    icon_button(
+                        "hdr-popover",
+                        Icon::Bell,
+                        "Activity",
+                        self.popover.is_open(),
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.popover.toggle(window, cx);
+                        cx.notify();
+                    })),
+                ),
             )
             .child(
                 icon_button(
@@ -271,6 +303,14 @@ impl SurfacesShowcase {
             .child(
                 scroll_area("ws-doc-scroll", ScrollAxis::Vertical, &self.doc_scroll)
                     .flex_1()
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                            this.context_menu
+                                .open_at_pointer(event.position, window, cx);
+                            cx.notify();
+                        }),
+                    )
                     .child(stack(Space::SM).children((1..=28).map(|i| {
                         apply_text(div(), TextRole::Body).child(format!(
                             "Paragraph {i} — Primary sheet stays live while sidebars, split panes, and islands animate."
@@ -288,9 +328,31 @@ impl SurfacesShowcase {
                     .child("Synchronized view over the same underlying document state."),
             );
 
+        let density = select_field(
+            &self.density_menu,
+            window,
+            "ws-density",
+            "Density",
+            &["Compact".into(), "Standard".into(), "Spacious".into()],
+            self.density,
+            bind0(cx, |this, window, cx| {
+                if this.density_menu.is_open() {
+                    this.density_menu.close(window, cx);
+                } else {
+                    this.density_menu.open(Some(this.density), window, cx);
+                }
+                cx.notify();
+            }),
+            bind(cx, |this, index, window, cx| {
+                this.density = index;
+                this.density_menu.close(window, cx);
+                cx.notify();
+            }),
+        );
         let inspector = stack(Space::SM)
             .p(Space::MD)
             .child(apply_text(div(), TextRole::Heading).child("Inspector"))
+            .child(density)
             .child(status_indicator(
                 "Continuity active",
                 Some("Focus & scroll retained".into()),
@@ -317,12 +379,15 @@ impl SurfacesShowcase {
             window,
             self.intent,
             policy,
-            leading_toggle,
-            outline,
-            primary,
-            Some(preview),
-            trailing_toggle,
-            inspector,
+            WorkspaceContent::new(primary)
+                .secondary(preview)
+                .leading(leading_toggle, outline)
+                .trailing(trailing_toggle, inspector),
+            bind(cx, |this, resize, _, cx| {
+                this.workspace
+                    .apply_resize(resize, &mut this.intent, Instant::now());
+                cx.notify();
+            }),
         );
 
         let island_compact = cluster(Space::SM)
@@ -564,33 +629,24 @@ impl SurfacesShowcase {
             window,
             self.telemetry_intent,
             policy,
-            icon_button(
-                "tel-l",
-                Icon::PanelLeft,
-                "Toggle sources",
-                self.telemetry_intent.leading_open,
-            )
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.telemetry_intent.leading_open = !this.telemetry_intent.leading_open;
+            WorkspaceContent::new(primary).trailing(
+                icon_button(
+                    "tel-r",
+                    Icon::PanelRight,
+                    "Toggle breakdown",
+                    self.telemetry_intent.trailing_open,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.telemetry_intent.trailing_open = !this.telemetry_intent.trailing_open;
+                    cx.notify();
+                })),
+                trailing,
+            ),
+            bind(cx, |this, resize, _, cx| {
+                this.telemetry_ws
+                    .apply_resize(resize, &mut this.telemetry_intent, Instant::now());
                 cx.notify();
-            })),
-            stack(Space::XS)
-                .p(Space::MD)
-                .child(apply_text(div(), TextRole::Heading).child("Sources"))
-                .child(apply_text(div(), TextRole::Meta).child("Synthetic host")),
-            primary,
-            None::<bd_gui::ui::Div>,
-            icon_button(
-                "tel-r",
-                Icon::PanelRight,
-                "Toggle breakdown",
-                self.telemetry_intent.trailing_open,
-            )
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.telemetry_intent.trailing_open = !this.telemetry_intent.trailing_open;
-                cx.notify();
-            })),
-            trailing,
+            }),
         )
     }
 }
@@ -606,13 +662,42 @@ impl Render for SurfacesShowcase {
         let popover_layer = self.popover.render(
             window,
             stack(Space::SM)
-                .child(apply_text(div(), TextRole::Heading).child("Anchored Popover"))
+                .child(apply_text(div(), TextRole::Heading).child("Activity"))
                 .child(
                     apply_text(div(), TextRole::Meta)
-                        .child("Press Escape or click outside to dismiss and restore focus."),
+                        .child("Nothing is running in the background."),
                 ),
             bind0(cx, |this, window, cx| {
                 this.popover.close(window, cx);
+                cx.notify();
+            }),
+        );
+
+        let context_entries: [MenuEntry; 4] = [
+            MenuItem::new("Split preview")
+                .checked(self.intent.split_open)
+                .into(),
+            MenuItem::new("Paste")
+                .shortcut("Ctrl+V")
+                .disabled(true)
+                .into(),
+            MenuEntry::Separator,
+            MenuItem::new("Clear document…").destructive().into(),
+        ];
+        let context_layer = self.context_menu.render(
+            window,
+            &context_entries,
+            bind(cx, |this, index, window, cx| {
+                this.context_menu.close(window, cx);
+                if index == 0 {
+                    this.intent.split_open = !this.intent.split_open;
+                } else {
+                    this.clear_dialog.open(window, cx);
+                }
+                cx.notify();
+            }),
+            bind0(cx, |this, window, cx| {
+                this.context_menu.close(window, cx);
                 cx.notify();
             }),
         );
@@ -646,9 +731,40 @@ impl Render for SurfacesShowcase {
             })
             .child(region().child(body))
             .when_some(popover_layer, |d, layer| d.child(layer))
+            .when_some(context_layer, |d, layer| d.child(layer))
             .when_some(sheet_layer, |d, layer| d.child(layer));
 
-        keyboard_group(frame)
+        if !self.clear_dialog.is_open() {
+            return keyboard_group(frame);
+        }
+        let actions = cluster(Space::SM)
+            .child(spacer())
+            .child(
+                button_variant("clear-cancel", "Cancel", ButtonVariant::Secondary).on_click(
+                    cx.listener(|this, _, window, cx| {
+                        this.clear_dialog.close(window, cx);
+                        cx.notify();
+                    }),
+                ),
+            )
+            .child(
+                button_variant("clear-confirm", "Clear", ButtonVariant::Danger).on_click(
+                    cx.listener(|this, _, window, cx| {
+                        this.clear_dialog.close(window, cx);
+                        cx.notify();
+                    }),
+                ),
+            );
+        keyboard_group(self.clear_dialog.over(
+            frame,
+            "Clear this document?",
+            400.,
+            actions,
+            cx.listener(|this, _, window, cx| {
+                this.clear_dialog.close(window, cx);
+                cx.notify();
+            }),
+        ))
     }
 }
 

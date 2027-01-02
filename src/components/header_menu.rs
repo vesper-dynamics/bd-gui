@@ -1,6 +1,12 @@
 //! Reusable inline menu strip: one header slot, shared interaction, host-owned actions.
-use crate::{HeaderMenuState, Icon, header_menu_group_button, icon_button, row};
-use gpui::{App, Div, IntoElement, Pixels, Stateful, Window, prelude::*, px};
+use crate::{
+    AnchorBounds, HEADER_HEIGHT, HeaderMenuState, Icon, Space, header_menu_group_button,
+    icon_button, row,
+};
+use gpui::{
+    AnyElement, App, Div, ElementId, IntoElement, MouseDownEvent, Pixels, Stateful, Window,
+    anchored, deferred, div, prelude::*, px,
+};
 use std::rc::Rc;
 
 /// Interaction emitted by an inline header menu.
@@ -34,8 +40,8 @@ impl HeaderMenuState {
 /// A hamburger and one allocated header slot. The slot presents either the
 /// host's ordinary context or its named menu groups, never both. Its width
 /// excludes the hamburger; the host chooses it for the available header space.
-/// Unrelated header controls stay outside this region. Menu content and the
-/// anchored dropdown are supplied by the host using the shared menu container.
+/// Unrelated header controls stay outside this region. The host places its own
+/// dropdown; [`attached_header_menu`] attaches the dropdown to its group instead.
 ///
 /// The callback applies the intent to the host's state and restores focus
 /// when `HeaderMenuState::apply` reports collapse. Escape within the region
@@ -49,7 +55,119 @@ pub fn header_menu_region(
     collapsed: impl IntoElement,
     on_intent: impl Fn(&HeaderMenuIntent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
-    let callback = Rc::new(on_intent);
+    let labels: Vec<_> = labels.iter().map(ToString::to_string).collect();
+    build_region(
+        id,
+        slot_width,
+        state,
+        &labels,
+        collapsed,
+        None,
+        Rc::new(on_intent),
+    )
+}
+
+/// [`header_menu_region`] with its dropdown attached to the open group.
+///
+/// Build `dropdown` from [`crate::header_menu_dropdown`] for `state.active_group`.
+/// It opens under that group wherever the group is painted, stays inside the window,
+/// and scrolls when tall. A click outside emits [`HeaderMenuIntent::Dismiss`] and
+/// still reaches whatever was clicked, so no backdrop is needed.
+pub fn attached_header_menu(
+    id: &'static str,
+    slot_width: Pixels,
+    state: &HeaderMenuState,
+    labels: &[&str],
+    collapsed: impl IntoElement,
+    dropdown: Option<impl IntoElement>,
+    on_intent: impl Fn(&HeaderMenuIntent, &mut Window, &mut App) + 'static,
+) -> HeaderMenu {
+    HeaderMenu {
+        id,
+        slot_width,
+        state: state.clone(),
+        labels: labels.iter().map(ToString::to_string).collect(),
+        collapsed: collapsed.into_any_element(),
+        dropdown: dropdown.map(IntoElement::into_any_element),
+        on_intent: Rc::new(on_intent),
+    }
+}
+
+type OnIntent = Rc<dyn Fn(&HeaderMenuIntent, &mut Window, &mut App)>;
+
+/// Element returned by [`attached_header_menu`].
+#[derive(IntoElement)]
+pub struct HeaderMenu {
+    id: &'static str,
+    slot_width: Pixels,
+    state: HeaderMenuState,
+    labels: Vec<String>,
+    collapsed: AnyElement,
+    dropdown: Option<AnyElement>,
+    on_intent: OnIntent,
+}
+
+impl RenderOnce for HeaderMenu {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let region = window
+            .use_keyed_state((ElementId::from(self.id), "bounds"), cx, |_, _| {
+                AnchorBounds::default()
+            })
+            .read(cx)
+            .clone();
+        let expanded = self.state.is_expanded();
+        let open = self.state.active_group.is_some() && self.dropdown.is_some();
+        let max_height = window.viewport_size().height - px(HEADER_HEIGHT) - Space::LG;
+        let (inside, dismiss) = (region.clone(), self.on_intent.clone());
+        let dropdown = self.dropdown.filter(|_| expanded).map(|content| {
+            deferred(
+                anchored().snap_to_window_with_margin(Space::SM).child(
+                    div()
+                        .id("header-menu-dropdown")
+                        .max_h(max_height.max(px(0.)))
+                        .overflow_y_scroll()
+                        .occlude()
+                        .on_mouse_down_out(move |event: &MouseDownEvent, window, cx| {
+                            // The strip handles its own clicks, such as switching groups.
+                            if !inside.get().is_some_and(|b| b.contains(&event.position)) {
+                                dismiss(&HeaderMenuIntent::Dismiss, window, cx);
+                            }
+                        })
+                        .child(content),
+                ),
+            )
+            .with_priority(1)
+            .into_any_element()
+        });
+        let outside = self.on_intent.clone();
+        region.track(
+            build_region(
+                self.id,
+                self.slot_width,
+                &self.state,
+                &self.labels,
+                self.collapsed,
+                dropdown,
+                self.on_intent,
+            )
+            .when(expanded && !open, |strip| {
+                strip.on_mouse_down_out(move |_, window, cx| {
+                    outside(&HeaderMenuIntent::Dismiss, window, cx)
+                })
+            }),
+        )
+    }
+}
+
+fn build_region(
+    id: &'static str,
+    slot_width: Pixels,
+    state: &HeaderMenuState,
+    labels: &[String],
+    collapsed: impl IntoElement,
+    mut dropdown: Option<AnyElement>,
+    callback: OnIntent,
+) -> Stateful<Div> {
     let expanded = state.is_expanded();
     let toggle = callback.clone();
     let escape = callback.clone();
@@ -59,12 +177,8 @@ pub fn header_menu_region(
         for (index, label) in labels.iter().enumerate() {
             let click = callback.clone();
             let hover = callback.clone();
-            groups = groups.child(
-                header_menu_group_button(
-                    ("group", index),
-                    label.to_string(),
-                    state.active_group == Some(index),
-                )
+            let active = state.active_group == Some(index);
+            let button = header_menu_group_button(("group", index), label.clone(), active)
                 .on_hover(move |over, window, cx| {
                     if *over {
                         hover(&HeaderMenuIntent::HoverGroup(index), window, cx);
@@ -72,8 +186,16 @@ pub fn header_menu_region(
                 })
                 .on_click(move |_, window, cx| {
                     click(&HeaderMenuIntent::ToggleGroup(index), window, cx);
-                }),
-            );
+                });
+            let below = dropdown.take_if(|_| active).map(|menu| {
+                div()
+                    .absolute()
+                    .left_0()
+                    .top_full()
+                    .pt(Space::XS)
+                    .child(menu)
+            });
+            groups = groups.child(div().relative().flex_none().child(button).children(below));
         }
         slot = slot.overflow_x_scroll().child(groups);
     } else {

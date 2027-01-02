@@ -668,10 +668,7 @@ impl ComponentsGallery {
                     cx.notify();
                 })),
             ))
-            .child(empty_state(
-                "No pending alerts",
-                "New system notices appear here automatically.",
-            ))
+            .child(empty_state("No pending alerts"))
     }
 
     fn render_monitoring(&self) -> impl IntoElement {

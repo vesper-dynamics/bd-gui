@@ -1,9 +1,12 @@
 //! Native adapters for renderer-neutral interaction models. No host effects.
-use crate::{ActionAvailability, Role, color, keyboard_group, modal_backdrop, modal_card, row};
+use crate::{
+    ActionAvailability, FocusDirection, Role, color, keyboard_group, modal_backdrop, modal_card,
+    row, tab_direction,
+};
 use bd_ui::command::{Chord, Modifiers, Registry};
 use gpui::{
     App, Div, ElementId, FocusHandle, IntoElement, KeyDownEvent, SharedString, Stateful,
-    UniformList, UniformListScrollHandle, Window, div, prelude::*, px, uniform_list,
+    UniformList, UniformListScrollHandle, Window, deferred, div, prelude::*, px, uniform_list,
 };
 use std::rc::Rc;
 
@@ -28,8 +31,11 @@ pub fn shortcut(event: &KeyDownEvent) -> Option<Chord> {
     )
 }
 
-/// An in-window modal scope. Render *only* the modal while active, so
-/// underlying controls and key handlers do not participate in the focus tree.
+/// An in-window modal scope.
+///
+/// [`ModalScope::over`] keeps the work visible and inert behind the dialog and is the
+/// standard presentation. [`ModalScope::dialog`] builds the dialog alone, for hosts
+/// that render it *instead of* their content.
 pub struct ModalScope {
     focus: FocusHandle,
     previous: Option<FocusHandle>,
@@ -44,7 +50,7 @@ impl ModalScope {
             open: false,
         }
     }
-    /// Whether the host must render the modal instead of its normal content.
+    /// Whether the dialog is active.
     pub fn is_open(&self) -> bool {
         self.open
     }
@@ -65,7 +71,51 @@ impl ModalScope {
             }
         }
     }
-    /// Build the dialog. Escape is a cancellation request to the host.
+    /// Present the dialog over `background`, which stays rendered with its state,
+    /// scroll position and live updates intact but receives no input.
+    ///
+    /// Pointer events stop at the scrim, Tab stays inside the dialog, and shortcuts
+    /// the dialog leaves unhandled do not reach the host's outer key handlers. Plain
+    /// typed characters still bubble, because text entry depends on it; a host that
+    /// binds bare letters on an ancestor checks [`ModalScope::is_open`].
+    ///
+    /// Render `background` alone when the scope is closed. Escape requests
+    /// cancellation; the host calls [`ModalScope::close`] and notifies.
+    pub fn over(
+        &self,
+        background: impl IntoElement,
+        title: impl Into<SharedString>,
+        width: f32,
+        content: impl IntoElement,
+        on_cancel: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
+    ) -> Div {
+        let focus = self.focus.clone();
+        // Deferred at the popover layer: above any surface the background left open,
+        // below menus opened from the dialog itself.
+        let layer = div()
+            .absolute()
+            .inset_0()
+            .on_key_down(move |event, window, cx| {
+                if window.default_prevented() || event.prefer_character_input {
+                    return;
+                }
+                if let Some(direction) = tab_direction(event) {
+                    cycle_within(&focus, direction, window, cx);
+                    window.prevent_default();
+                    cx.stop_propagation();
+                } else if is_command(event) {
+                    cx.stop_propagation();
+                }
+            })
+            .child(self.surface(title.into(), width, content, on_cancel));
+        div()
+            .relative()
+            .size_full()
+            .child(background)
+            .child(deferred(layer).with_priority(1))
+    }
+
+    /// Build the dialog alone. Escape is a cancellation request to the host.
     /// The host must call close and notify after handling it.
     pub fn dialog(
         &self,
@@ -74,27 +124,69 @@ impl ModalScope {
         content: impl IntoElement,
         on_cancel: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
     ) -> Div {
-        let title: SharedString = title.into();
-        keyboard_group(div().size_full()).child(
-            div()
-                .id("modal-scope")
-                .role(gpui::Role::Dialog)
-                .aria_label(title.clone())
-                .a11y_synthetic_children(|builder| builder.parent_node().set_modal())
-                .size_full()
-                .track_focus(&self.focus)
-                .on_key_down(move |event, window, cx| {
-                    if event.keystroke.key == "escape"
-                        && !event.prefer_character_input
-                        && !window.default_prevented()
-                    {
-                        window.prevent_default();
-                        cx.stop_propagation();
-                        on_cancel(event, window, cx);
-                    }
-                })
-                .child(modal_backdrop().child(modal_card(title, width).child(content))),
-        )
+        keyboard_group(div().size_full()).child(self.surface(
+            title.into(),
+            width,
+            content,
+            on_cancel,
+        ))
+    }
+
+    fn surface(
+        &self,
+        title: SharedString,
+        width: f32,
+        content: impl IntoElement,
+        on_cancel: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
+    ) -> Stateful<Div> {
+        div()
+            .id("modal-scope")
+            .role(gpui::Role::Dialog)
+            .aria_label(title.clone())
+            .a11y_synthetic_children(|builder| builder.parent_node().set_modal())
+            .size_full()
+            .track_focus(&self.focus)
+            .on_key_down(move |event, window, cx| {
+                if event.keystroke.key == "escape"
+                    && !event.prefer_character_input
+                    && !window.default_prevented()
+                {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    on_cancel(event, window, cx);
+                }
+            })
+            .child(modal_backdrop().child(modal_card(title, width).child(content)))
+    }
+}
+
+/// Whether a key press is a command rather than text entry.
+fn is_command(event: &KeyDownEvent) -> bool {
+    let m = &event.keystroke.modifiers;
+    m.control || m.alt || m.platform || m.function || event.keystroke.key_char.is_none()
+}
+
+/// Move to the next tab stop inside `scope`, passing over the inert background.
+fn cycle_within(scope: &FocusHandle, direction: FocusDirection, window: &mut Window, cx: &mut App) {
+    let mut first = None;
+    loop {
+        match direction {
+            FocusDirection::Next => window.focus_next(cx),
+            FocusDirection::Previous => window.focus_prev(cx),
+        }
+        let focused = window.focused(cx);
+        let inside = focused
+            .as_ref()
+            .is_some_and(|f| f != scope && scope.contains(f, window));
+        if inside {
+            return;
+        }
+        // A full lap without a stop in the dialog: keep focus on the dialog itself.
+        if focused.is_none() || focused == first {
+            window.focus(scope, cx);
+            return;
+        }
+        first = first.or(focused);
     }
 }
 

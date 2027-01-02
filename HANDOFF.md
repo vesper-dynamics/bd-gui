@@ -2,27 +2,26 @@
 
 ## True now
 
-- Sole graphical interface gateway across the Baby Dragon suite, organized into six areas (`runtime`, `primitives`, `components`, `surfaces`, `motion`, `appearance`) with compatibility aliases and flat root exports preserving existing consumer APIs.
-- `runtime` provides shared application startup (`RuntimeApp`, `ShutdownPolicy`), validated window creation (`AppWindowSpec` builders, `open_window`, `open_window_with_guard`, `install_close_guard`, `spawn_and_activate`, fullscreen helpers), desktop layer-shell surface builders (`DesktopRole::{Panel, Dock, Notification, EdgeOverlay, Detached, Launcher}`, `LayerMargins`, `LayerKeyboard`), display queries (`DisplayInfo`, `window_display`, `window_scale_factor`, `observe_display_changes`), and native surface lifecycle/handoff helpers (`dismiss_surface`, `toggle_surface`, `set_pass_through`, `set_input_bounds`, `after_painted`).
-- `primitives` provides the shared composition foundation over curated GPUI exports (`ui` & `prelude`): adaptable overflow-safe `layout` (`region`, `clipped`, `SizeClass`, `split_proportion`), `drawing` (`paint_rounded_rect`, `paint_rule`, `icon_glyph`, `graphic_image`), `input` (key intent helpers, `DragThreshold`, `LinearTrack`, `wheel_step`), `focus` (`FocusReturn` continuity, `focus_ring`, `focusable_region`, `keyboard_group`), `scroll` (`scroll_area`, `ScrollPosition`), typed local `drag`, and `text_model`. `examples/primitives_gallery.rs` verifies layout, canvas drawing, `FocusReturn` on Escape, and `ScrollPosition` retention headless in `./scripts/check`.
-- `appearance` provides the shared visual foundation across all 15 palettes (`Dragon` default): `SurfaceRole` hierarchy (`Canvas`, `Content`, `Raised`, `Selected`, `Overlay`), scaled `TextRole` typography, `Space`/`Density` proportions, `Shape`/`BorderRole`/`Elevation` depth, and `ControlTone`/`InteractionState` states (resting, hover, pressed, selected, coexisting focus, disabled) with WCAG AA contrast checks. `examples/appearance_gallery.rs` verifies dark (`Dragon`, `Dark`) and light (`Light`, `Dawn`) rendering headless in `./scripts/check`.
-- Automatic theme inheritance via `start_theme_sync(cx)` resolves `bd_theme::Theme::PRODUCT_DEFAULT` (`Dragon`) when no user preference is saved and live-repaints every open app when palette or font scale changes; explicit preview stays scoped to `start_theme_sync_with_preview`.
-- `surfaces` brings the kit together with `AppHeader`, `WorkSurface`, dual-region `SplitWorkspace` (leading sidebar + optional split primary sheet + trailing inspector with discoverable rails), `Island` and `control_island`, `AnchoredPopover`, `SideSheet` (with `FocusReturn`), `ImmersiveSurface` (auto-receding contextual chrome + fullscreen helpers), `chrome`, `overlay`, and `presence`. `examples/surfaces_showcase.rs` verifies three complete compositions (Workspace, Immersive Media, Telemetry), mid-flight reversal, retained draft/scroll state, `FocusReturn`, and immersive recede headless in `./scripts/check`.
-- `WorkSurface` animates a leading or trailing contextual region in the same live window while preserving primary work. The surface gallery demonstrates editing, scrolling, and reversible inspector expansion; private graphical smoke checks focus and scroll continuity.
-- `Island` animates compact, expanded and dismissed contextual activity presentations at a centered, leading or trailing edge. Compact controls retain their position; the corners follow the expanding geometry. The island reference retains an editable draft through collapse and dismissal and demonstrates independent work actions beside the anchored presentation.
-- Headers put app actions first and window buttons last; the shared inline menu region swaps context and groups without moving neighbouring controls.
-- `components` provides seven data-in, intent-out families adaptable to `PresentationMode::{Compact, Detailed}`: actions (`switch_control`, `segmented_control`, `toolbar`, buttons/icons), inputs (`search_bar`, `numeric_input`, `checkbox_row`, `radio_option`, `range_slider`, `color_picker`, `TextField`, wheel-enabled `Slider`, `DocumentField`), navigation (`tab_strip`, `breadcrumbs`, `action_palette`, `pagination`, `header_menu`), collections (`VIRTUALIZE_THRESHOLD`, `tree_row`, `data_table`, `grid_view`, `virtual_list`, `virtual_data_table`, `virtual_tree`, `virtual_grid`, dual-axis bidirectional `scrollbar`), feedback (`status_indicator`, `tooltip_card`, `alert_banner`, `confirm_dialog`, `ModalScope`, progress/badges), resolution-aware monitoring (`line_graph`, `sparkline`, `downsample_series`, `radial_gauge`, `bar_gauge`, `bar_chart`, `level_meter`, `live_metric_card`), and modular production/media (`media/{scrubber,timeline,tracks,thumbnails,knob}`, `downsample_peaks`, `virtual_thumbnail_strip`, `media_controls`). `examples/components_gallery.rs` verifies all seven families, wheel input, dual-axis scrollbar sync, 10,000-row virtual table, 50,000-sample dense graphs/waveforms, and retained state headless in `./scripts/check`.
-- `motion` builds on `MotionValue` with `MotionKind`, `MotionPolicy` (reduced motion and keyboard-immediate), `FeedbackMotion`, `MotionPoint`, `MotionSize`, `MotionRect`, `SurfaceTransform` (coordinated geometry, opacity, clipping, and input gating), `ContextChrome`, and `request_frame_if_moving`. `examples/motion_gallery.rs` verifies mid-flight reversal, settle-to-idle, dismiss gating, and immediate policy headless in `./scripts/check`.
-- `presence` opens and closes temporary windows, and turns around halfway. Close them with `presence::dismiss`, never `remove_window`. The shell uses it.
-- DocumentField exposes source viewport position and logical-line scrolling for linked preview.
+- The suite's only graphical gateway: `runtime`, `primitives`, `components`, `surfaces`, `motion` and `appearance`. Flat root exports and compatibility aliases keep existing consumers working. [README.md](README.md) lists what each area contains; [docs/foundation.md](docs/foundation.md) holds the contracts.
+- Every open app follows the saved palette and font scale through `start_theme_sync`; Dragon is the default.
+- Headers put app actions first, then context, then a few contextual actions before the window buttons. Context shrinks or scrolls; the rest keeps its place. `attached_header_menu` opens its dropdown beneath the active group.
+- `AnchoredPopover`, `PopupMenu` (context menus) and `select_field` attach to their trigger or the pointer, stay inside the window, and let an outside click reach its target.
+- `ModalScope::over` keeps the work visible and inert behind a dialog.
+- `SplitWorkspace` has an optional sidebar, inspector and split. Its edges resize by drag or arrow keys.
+- `WorkSurface`, `Island`, `SideSheet` and `ImmersiveSurface` animate around live work, reverse midway and respect reduced motion.
+- Close temporary windows with `presence::dismiss`, never `remove_window`. The shell uses it.
+- Components take data and emit intent. Large lists, tables, trees and grids render only what is visible.
 - Text supports input methods and accessibility, checked with a real AT-SPI client.
+- `./scripts/check` runs the headless references, including `surface_interaction_check`, which drives headers, menus, dialogs and resizing with real input events.
 
 ## Broken or untested
 
-- Screen reader speech, real input method windows and mixed-direction text are untested.
+- Screen reader speech, real input method windows and mixed-direction text are untested, including for the new menus.
 - No setting for the window button side.
-- Work-surface motion beyond a single side region remains open for design.
+- bd-edit, bd-viewer and other apps still place header dropdowns by hand. `header_menu_backdrop` consumes the outside click.
+- bd-files, bd-monitor and bd-settings still replace their content with `ModalScope::dialog`.
 
 ## Next
 
-- Continue consolidating remaining per-app slider and popover wrappers into shared `bd-gui` helpers as apps are refined.
+- Move apps to `attached_header_menu`, `ModalScope::over`, `PopupMenu` and `select_field`; then retire `header_menu_left` and `header_menu_backdrop`.
+- Continue moving remaining per-app slider and popover wrappers into shared helpers.

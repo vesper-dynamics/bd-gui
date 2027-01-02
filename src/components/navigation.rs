@@ -13,8 +13,10 @@ use crate::{
     },
 };
 use bd_theme::Role;
-use gpui::{App, Div, ElementId, SharedString, Window, div, prelude::*, px};
-use std::rc::Rc;
+use gpui::{
+    App, Div, ElementId, ScrollHandle, SharedString, Stateful, Window, div, prelude::*, px,
+};
+use std::{cell::Cell, rc::Rc};
 
 /// Descriptor for one tab in a [`tab_strip`].
 #[derive(Debug, Clone)]
@@ -25,7 +27,8 @@ pub struct TabItem {
     pub icon: Option<Icon>,
 }
 
-/// Overflow-safe tab strip adapting cleanly between compact and detailed presentations.
+/// Tab strip adapting between compact and detailed presentations. When tabs need
+/// more room than they have, the strip scrolls and keeps the active tab in view.
 pub fn tab_strip(
     id_prefix: &'static str,
     tabs: &[TabItem],
@@ -38,13 +41,10 @@ pub fn tab_strip(
         PresentationMode::Compact => Space::SM,
         PresentationMode::Detailed => Space::MD,
     };
-    div()
-        .flex()
-        .items_center()
-        .gap(Space::XXS)
-        .min_w(px(0.))
-        .overflow_hidden()
-        .children(tabs.iter().enumerate().map(|(index, tab)| {
+    let tabs = tabs
+        .iter()
+        .enumerate()
+        .map(|(index, tab)| {
             let cb = cb.clone();
             let is_active = index == active;
             focus_ring(
@@ -62,6 +62,7 @@ pub fn tab_strip(
                 .aria_label(tab.label.clone())
                 .aria_selected(is_active)
                 .tab_index(0)
+                .flex_none()
                 .px(pad_x)
                 .py(Space::XS)
                 .rounded(Shape::md())
@@ -78,7 +79,53 @@ pub fn tab_strip(
                 })
                 .child(apply_text(div(), TextRole::Label).child(tab.label.clone())),
             )
-        }))
+        })
+        .collect();
+    div()
+        .flex()
+        .items_center()
+        .min_w(px(0.))
+        .overflow_hidden()
+        .child(ScrollingTabs {
+            id: (ElementId::from(id_prefix), "tabs").into(),
+            tabs,
+            active,
+        })
+}
+
+/// Horizontally scrolling tab row that reveals a newly active tab.
+#[derive(IntoElement)]
+struct ScrollingTabs {
+    id: ElementId,
+    tabs: Vec<Stateful<Div>>,
+    active: usize,
+}
+
+#[derive(Clone, Default)]
+struct TabScroll {
+    handle: ScrollHandle,
+    revealed: Rc<Cell<Option<usize>>>,
+}
+
+impl RenderOnce for ScrollingTabs {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let scroll = window
+            .use_keyed_state(self.id.clone(), cx, |_, _| TabScroll::default())
+            .read(cx)
+            .clone();
+        if scroll.revealed.replace(Some(self.active)) != Some(self.active) {
+            scroll.handle.scroll_to_item(self.active);
+        }
+        div()
+            .id(self.id)
+            .flex()
+            .items_center()
+            .gap(Space::XXS)
+            .min_w(px(0.))
+            .overflow_x_scroll()
+            .track_scroll(&scroll.handle)
+            .children(self.tabs)
+    }
 }
 
 /// Path/hierarchy breadcrumb trail with chevron separators.

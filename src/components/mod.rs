@@ -31,7 +31,7 @@ pub use controls::{
     select_button, status_badge, toggle_row, tool,
 };
 pub use feedback::{alert_banner, confirm_dialog, status_indicator, tooltip_card};
-pub use header_menu::{HeaderMenuIntent, header_menu_region};
+pub use header_menu::{HeaderMenu, HeaderMenuIntent, attached_header_menu, header_menu_region};
 pub use icons::{Icon, IconAssets, icon_button, icon_view};
 pub use inputs::{
     ColorSwatch, checkbox_row, clamp_range, color_picker, numeric_input, radio_option,

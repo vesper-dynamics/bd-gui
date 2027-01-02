@@ -1,6 +1,7 @@
 //! Window chrome, responsive side-panel clamping, rails, headers, and splitters.
 use crate::{
-    controls::{card, row},
+    appearance::{Space, TextRole, apply_text},
+    controls::row,
     theme::{Shape, TypeScale, color},
 };
 use bd_theme::Role;
@@ -440,34 +441,29 @@ pub fn splitter_h() -> Div {
         .hover(|d| d.bg(color(Role::Focus)))
 }
 
-/// Centered empty-state card for uninitialized panels or views.
-pub fn empty_state(title: impl Into<SharedString>, subtitle: impl Into<SharedString>) -> Div {
+/// Quiet line for a collection or result list with nothing in it. Use it when there
+/// is no obvious action to offer; otherwise use [`empty_action`].
+pub fn empty_state(message: impl Into<SharedString>) -> Div {
+    empty_region().child(
+        apply_text(div(), TextRole::Body)
+            .text_color(color(Role::Muted))
+            .child(message.into()),
+    )
+}
+
+/// The one action that fills an empty work surface, such as Open in a viewer.
+/// The action explains itself, so it carries no heading or instructions.
+pub fn empty_action(action: impl gpui::IntoElement) -> Div {
+    empty_region().child(action)
+}
+
+fn empty_region() -> Div {
     div()
         .size_full()
         .flex()
         .items_center()
         .justify_center()
-        .p_6()
-        .child(
-            card()
-                .p_6()
-                .max_w(px(440.))
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(
-                    div()
-                        .text_size(TypeScale::lg())
-                        .text_color(color(Role::Body))
-                        .child(title.into()),
-                )
-                .child(
-                    div()
-                        .text_size(TypeScale::base())
-                        .text_color(color(Role::Muted))
-                        .child(subtitle.into()),
-                ),
-        )
+        .p(Space::XL)
 }
 
 /// Overlay grips for a client-decorated, resizable window. Add after the content

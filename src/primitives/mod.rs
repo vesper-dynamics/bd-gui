@@ -3,12 +3,13 @@
 //! Exposes the curated GPUI composition surface (`ui` and `prelude`),
 //! adaptable layout helpers (`layout`), custom drawing helpers (`drawing`),
 //! pointer/keyboard/direct-manipulation helpers (`input`), focus continuity and
-//! accessibility helpers (`focus`), tracked scrolling (`scroll`), typed local
+//! accessibility helpers (`focus`), trigger geometry (`anchor`), tracked scrolling (`scroll`), typed local
 //! drag-and-drop (`drag`), bounded grapheme-aware text editing state
 //! (`text_model`), and renderer-neutral interaction models from `bd-ui`.
 
 pub(crate) mod a11y_text;
 pub mod actions;
+pub mod anchor;
 pub mod drag;
 pub mod drawing;
 pub mod focus;
@@ -19,6 +20,7 @@ pub mod text_model;
 pub mod ui;
 
 pub use actions::{ActionAvailability, action_button, keyboard_group};
+pub use anchor::AnchorBounds;
 pub use bd_ui::{Choice, Focus, Tree, command, model};
 pub use drawing::{graphic_image, icon_glyph, paint_rounded_rect, paint_rule};
 pub use focus::{FocusDirection, FocusReturn, focus_ring, focusable_region};
