@@ -12,7 +12,7 @@ pub mod prelude {
 
 pub use gpui::{
     Animation, AnimationExt, AnyElement, AnyView, AnyWindowHandle, App, AppContext, Application,
-    AsyncApp, AsyncWindowContext, BackgroundExecutor, BorderStyle, Bounds, ClickEvent,
+    AsyncApp, AsyncWindowContext, Axis, BackgroundExecutor, BorderStyle, Bounds, ClickEvent,
     ClipboardItem, Context, Corners, CursorStyle, Decorations, DismissEvent, Div, Edges, ElementId,
     Entity, EventEmitter, FocusHandle, Focusable, Font, FontFeatures, FontStyle, FontWeight,
     ForegroundExecutor, Global, HighlightStyle, Hsla, Image, ImageFormat, IntoElement,

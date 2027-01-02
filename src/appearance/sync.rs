@@ -12,11 +12,39 @@ use std::{
     time::Duration,
 };
 
+/// Why a shared appearance setting was not read or saved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ThemeError {
+    /// This process is not watching shared settings, so nothing can be saved.
+    NotSyncing,
+    /// Earlier selections are still being written.
+    Busy,
+    /// The settings could not be read or are invalid.
+    Unavailable,
+    /// The selection could not be written.
+    NotSaved,
+    /// The selection was written but could not be read back.
+    Unconfirmed,
+}
+
+impl std::fmt::Display for ThemeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::NotSyncing => "Shared appearance settings are not in use",
+            Self::Busy => "Appearance selection busy; try again",
+            Self::Unavailable => "Shared appearance settings invalid or unavailable",
+            Self::NotSaved => "Appearance not saved; settings busy or invalid",
+            Self::Unconfirmed => "Shared appearance settings changed or unavailable after save",
+        })
+    }
+}
+impl std::error::Error for ThemeError {}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct State {
     theme: DesktopTheme,
     font_scale: FontScale,
-    error: Option<String>,
+    error: Option<ThemeError>,
 }
 #[derive(Clone, Copy)]
 enum Intent {
@@ -58,9 +86,7 @@ impl Broker {
         let state = Arc::new(Mutex::new(State {
             theme,
             font_scale: observed.font_scale.unwrap_or_default(),
-            error: initial
-                .err()
-                .map(|_| "Shared appearance settings invalid or unavailable".into()),
+            error: initial.err().map(|_| ThemeError::Unavailable),
         }));
         let view = state.clone();
         let (send, rx) = mpsc::sync_channel::<Intent>(8);
@@ -71,12 +97,15 @@ impl Broker {
                     match rx.recv_timeout(Duration::from_millis(300)) {
                         Ok(intent) => {
                             let result = match intent {
-                                Intent::Theme(theme) => theme.id().parse::<Theme>()
-                                    .ok().and_then(|theme| store.write(theme).ok()),
+                                Intent::Theme(theme) => theme
+                                    .id()
+                                    .parse::<Theme>()
+                                    .ok()
+                                    .and_then(|theme| store.write(theme).ok()),
                                 Intent::FontScale(scale) => store.write_font_scale(scale).ok(),
                             };
                             if result.is_none() {
-                                view.lock().unwrap().error = Some("Appearance not saved; settings busy or invalid".into());
+                                view.lock().unwrap().error = Some(ThemeError::NotSaved);
                                 continue;
                             }
                             match store.read_appearance() {
@@ -86,8 +115,16 @@ impl Broker {
                                     // A deliberate write to an already saved value still
                                     // applies it to a process-local palette preview.
                                     match intent {
-                                        Intent::Theme(theme) if current.theme.map(desktop) == Some(theme) => state.theme = theme,
-                                        Intent::FontScale(scale) if current.font_scale == Some(scale) => state.font_scale = scale,
+                                        Intent::Theme(theme)
+                                            if current.theme.map(desktop) == Some(theme) =>
+                                        {
+                                            state.theme = theme
+                                        }
+                                        Intent::FontScale(scale)
+                                            if current.font_scale == Some(scale) =>
+                                        {
+                                            state.font_scale = scale
+                                        }
                                         _ => {}
                                     }
                                     observed = current;
@@ -96,7 +133,7 @@ impl Broker {
                                 }
                                 Err(_) => {
                                     read_failed = true;
-                                    view.lock().unwrap().error = Some("Shared appearance settings changed or unavailable after save".into());
+                                    view.lock().unwrap().error = Some(ThemeError::Unconfirmed);
                                 }
                             }
                         }
@@ -113,8 +150,7 @@ impl Broker {
                             }
                             Err(_) => {
                                 read_failed = true;
-                                view.lock().unwrap().error =
-                                    Some("Shared appearance settings invalid or unavailable".into());
+                                view.lock().unwrap().error = Some(ThemeError::Unavailable);
                             }
                         },
                     }
@@ -149,7 +185,7 @@ pub fn start_theme_sync_with_preview(cx: &mut App, preview: Option<DesktopTheme>
     }
     let fallback = product_default_theme();
     if let Some(store) = ThemeStore::user() {
-        start_with_store(cx, store, fallback, preview);
+        start_theme_sync_with_store(cx, store, fallback, preview);
     } else {
         set_theme(preview.unwrap_or(fallback));
         set_font_scale(FontScale::DEFAULT);
@@ -158,7 +194,7 @@ pub fn start_theme_sync_with_preview(cx: &mut App, preview: Option<DesktopTheme>
 
 /// Attach a specific settings file, allowing isolated application sessions
 /// and private regression tests. The host still owns the explicit writes.
-pub fn start_with_store(
+pub fn start_theme_sync_with_store(
     cx: &mut App,
     store: ThemeStore,
     fallback: DesktopTheme,
@@ -211,35 +247,34 @@ pub fn start_with_store(
 
 /// Submit a deliberate palette selection. It is applied when the atomic write
 /// succeeds; all watching apps repaint. A full queue never replays a choice.
-pub fn choose_shared_theme(cx: &mut App, theme: DesktopTheme) -> bool {
+/// `Ok` means the selection was queued; [`theme_sync_error`] reports a later failure.
+pub fn choose_shared_theme(cx: &mut App, theme: DesktopTheme) -> Result<(), ThemeError> {
     submit(cx, Intent::Theme(theme))
 }
 
 /// Submit a deliberate UI font-scale selection. It becomes active after a
 /// confirmed save and repaints all windows watching the shared appearance.
-pub fn choose_shared_font_scale(cx: &mut App, scale: FontScale) -> bool {
+pub fn choose_shared_font_scale(cx: &mut App, scale: FontScale) -> Result<(), ThemeError> {
     submit(cx, Intent::FontScale(scale))
 }
 
-fn submit(cx: &mut App, intent: Intent) -> bool {
+fn submit(cx: &mut App, intent: Intent) -> Result<(), ThemeError> {
     let Some(broker) = cx.try_global::<Broker>() else {
-        return false;
+        return Err(ThemeError::NotSyncing);
     };
-    if broker.send.try_send(intent).is_ok() {
-        true
-    } else {
-        broker.state.lock().unwrap().error = Some("Appearance selection busy; try again".into());
-        false
-    }
+    broker.send.try_send(intent).map_err(|_| {
+        broker.state.lock().unwrap().error = Some(ThemeError::Busy);
+        ThemeError::Busy
+    })
 }
 
-/// Cycle the actively displayed palette, rather than stale per-window state.
-pub fn choose_next_shared_theme(cx: &mut App) -> bool {
+/// Queue the next palette after the displayed one, with the same rules as
+/// [`choose_shared_theme`].
+pub fn choose_next_shared_theme(cx: &mut App) -> Result<(), ThemeError> {
     choose_shared_theme(cx, active_theme().next())
 }
-
-/// Latest displayable settings error; does not contain private paths or JSON.
-pub fn theme_sync_error(cx: &App) -> Option<String> {
+/// Latest settings error while watching; its text contains no private paths or JSON.
+pub fn theme_sync_error(cx: &App) -> Option<ThemeError> {
     cx.try_global::<Broker>().and_then(|b| b.snapshot().error)
 }
 

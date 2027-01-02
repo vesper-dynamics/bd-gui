@@ -1,10 +1,10 @@
 //! Private GPUI interaction fixture for attached popovers, menus, dialogs over live
 //! work, resizable workspaces, and headers under pressure.
 use bd_gui::{
-    AnchorBounds, AnchoredPopover, AppHeader, AppWindowSpec, HeaderMenuIntent, HeaderMenuState,
-    Icon, IconAssets, MenuEntry, MenuItem, PopoverPlacement, PopupMenu, PresentationMode,
-    SplitAxis, SplitWorkspace, TabItem, WorkspaceContent, WorkspaceIntent, attached_header_menu,
-    header_menu_dropdown, icon_button, interaction::ModalScope, keyboard_group, tab_strip,
+    AnchorBounds, AnchoredPopover, AppHeader, AppWindowSpec, Axis, HeaderMenuIntent,
+    HeaderMenuState, Icon, IconAssets, MenuEntry, MenuItem, ModalScope, PopoverPlacement,
+    PopupMenu, PresentationMode, SplitWorkspace, TabItem, WorkspaceContent, WorkspaceIntent,
+    attached_header_menu, header_menu_dropdown, icon_button, keyboard_group, tab_strip,
 };
 use gpui::{
     App, AppContext, Bounds, Context, FocusHandle, KeyDownEvent, Keystroke, MouseButton,
@@ -49,7 +49,7 @@ impl Fixture {
             popover: AnchoredPopover::new(PopoverPlacement::BelowEnd, 200., cx),
             menu: PopupMenu::new(PopoverPlacement::BelowStart, 200., cx),
             modal: ModalScope::new(cx),
-            workspace: SplitWorkspace::new(240., 240., 300.).with_split_axis(SplitAxis::Vertical),
+            workspace: SplitWorkspace::new(240., 240., 300.).with_split_axis(Axis::Vertical),
             intent: WorkspaceIntent {
                 leading_open: true,
                 ..WorkspaceIntent::default()
@@ -453,7 +453,7 @@ fn main() {
             let opening = cx.open_window(
                 AppWindowSpec::standard("org.babydragon.surfaces.check")
                     .unwrap()
-                    .options(cx, None),
+                    .options(cx),
                 |_, cx| cx.new(Fixture::new),
             );
             cx.spawn(async move |cx| {

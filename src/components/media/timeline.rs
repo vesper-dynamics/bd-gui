@@ -8,19 +8,19 @@ use crate::{
     },
     primitives::{
         drawing::{paint_rounded_rect, paint_rule},
-        input::{LinearTrack, TrackAxis, wheel_step},
+        input::{LinearTrack, wheel_step},
     },
 };
 use bd_theme::Role;
 use gpui::{
-    App, Bounds, Div, ElementId, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, ScrollEvent,
-    SharedString, Stateful, Window, canvas, div, point, prelude::*, px, size,
+    App, Axis, Bounds, Div, ElementId, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels,
+    ScrollEvent, SharedString, Stateful, Window, canvas, div, point, prelude::*, px, size,
 };
 use std::{cell::Cell, rc::Rc};
 
 /// One tick mark produced by [`ruler_ticks`].
 #[derive(Debug, Clone, PartialEq)]
-pub struct RulerTick {
+struct RulerTick {
     /// Timestamp in seconds.
     pub seconds: f64,
     /// Horizontal fraction across the visible ruler (`0.0..=1.0`).
@@ -30,7 +30,7 @@ pub struct RulerTick {
 }
 
 /// Compute adaptive major/minor tick intervals for a visible time span and logical width.
-pub fn ruler_ticks(start_sec: f64, visible_sec: f64, width_px: f32) -> Vec<RulerTick> {
+fn ruler_ticks(start_sec: f64, visible_sec: f64, width_px: f32) -> Vec<RulerTick> {
     if !start_sec.is_finite()
         || !visible_sec.is_finite()
         || visible_sec <= 0.
@@ -231,7 +231,7 @@ pub fn timeline(
                 .on_mouse_down(MouseButton::Left, move |ev: &MouseDownEvent, w, cx| {
                     let track = LinearTrack {
                         bounds: b_down.get(),
-                        axis: TrackAxis::Horizontal,
+                        axis: Axis::Horizontal,
                     };
                     cb_down(
                         TimelineIntent::Seek(view.fraction_to_time(track.fraction_at(ev.position))),
@@ -243,7 +243,7 @@ pub fn timeline(
                     if ev.pressed_button == Some(MouseButton::Left) {
                         let track = LinearTrack {
                             bounds: b_move.get(),
-                            axis: TrackAxis::Horizontal,
+                            axis: Axis::Horizontal,
                         };
                         cb_move(
                             TimelineIntent::Seek(

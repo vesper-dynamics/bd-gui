@@ -4,14 +4,14 @@ This is the development API checkpoint for Baby Dragon applications and a future
 
 | Contract | Owner | Use |
 | --- | --- | --- |
-| Semantic appearance, surfaces, typography, spacing, shape & states | `appearance/{theme,surfaces,typography,layout,shape,states,sync}.rs` | Stable lowercase theme IDs (`Dragon` default, 15 dark/light palettes), WCAG AA contrast-tested `SurfaceRole` hierarchy, scaled `TextRole` typography, `Space`/`Density` proportions preserving usable hit targets, `Shape`/`BorderRole`/`Elevation` depth, and `ControlTone`/`InteractionState` (resting, hover, pressed, selected, coexisting focus ring, disabled). |
-| Application & window lifecycle | `runtime/app.rs`, `runtime/surface/mod.rs` | `RuntimeApp` (`ShutdownPolicy`, automatic theme sync), validated `AppWindowSpec` (title, transparency, fullscreen, display), primary/secondary window opening and weak-entity close guards. |
+| Semantic appearance, surfaces, typography, spacing, shape & states | `appearance/{theme,surfaces,typography,layout,shape,states,sync}.rs` | Stable lowercase theme IDs (`Dragon` default, 15 dark/light palettes), WCAG AA contrast-tested `SurfaceRole` hierarchy, scaled `TextRole` typography, `Space`/`Density` proportions preserving usable hit targets, `Shape`/`BorderRole`/`Elevation` depth, and `ButtonVariant`/`InteractionState` (resting, hover, pressed, selected, coexisting focus ring, disabled). |
+| Application & window lifecycle | `runtime/app.rs`, `runtime/surface/mod.rs` | `RuntimeApp` (`ShutdownPolicy`, automatic theme sync), validated `AppWindowSpec` (title, transparency, fullscreen, display), `run_window` for single-window apps, primary/secondary window opening, `is_client_decorated`, and weak-entity close guards. |
 | Desktop layers & native surfaces | `runtime/surface/desktop.rs`, `runtime/lifecycle.rs` | Explicit background, full-span panel, centered dock, passive notification/edge overlay, detached popover and launcher requests with validated `LayerMargins` and `LayerKeyboard`, plus shared surface open/dismiss/toggle/input-region/painted-handoff helpers. |
-| Display integration | `runtime/display.rs` | Connected/primary/window `DisplayInfo`, logical bounds, available insets, scale factor, and bounds/display change observation. |
+| Display integration | `runtime/display.rs` | Connected/primary/window `DisplayInfo`, logical bounds, available insets, and bounds/display change observation. |
 | Parent-relative popup | `runtime/surface/popup.rs` | Native positioning and explicit input grab; open from triggering pointer-down for a menu grab. Handle native failure or render an in-window fallback. |
 | Layout, drawing, input, focus & scroll primitives | `primitives/{ui,layout,drawing,input,focus,scroll,actions,drag}.rs` | Curated GPUI composition surface, overflow-safe `region`/`clipped`/`SizeClass`/`split_proportion`, `paint_rounded_rect`/`paint_rule`/`icon_glyph`, `DragThreshold`/`LinearTrack`/key intent helpers, `FocusReturn`/`focus_ring`/`focusable_region`/`keyboard_group`, `scroll_area`/`ScrollPosition`, and typed local `drag`. |
 | Native single-line field | `primitives/text_model.rs`, `components/text_field/` | Bounded Unicode model, native UTF-16 composition, selection/caret and clipboard; host observes committed values only and explicitly submits or persists. |
-| Component families | `components/{actions_ui,controls,icons,inputs,navigation,collections,feedback,monitoring,media/*,media_controls,tiles,header_menu,scrollbar,interaction,text_field,document}` | Data-in, intent-out reusable controls across actions, inputs (natural wheel, click, drag, and keyboard adjustment), navigation, collections (`VIRTUALIZE_THRESHOLD`, `virtual_data_table`, `virtual_tree`, `virtual_grid`), dual-axis bidirectional `scrollbar` (`render_scrollbar`, `render_scroll_bar`), feedback, resolution-aware monitoring (`line_graph`, `sparkline`, `downsample_series`, gauges, `bar_chart`, `level_meter`), and production/media (`scrubber`, `timeline`, `time_ruler`, `track_header`, `waveform_view`, `downsample_peaks`, `thumbnail_strip`, `virtual_thumbnail_strip`, `precision_knob`), adaptable to `PresentationMode::{Compact, Detailed}`. |
+| Component families | `components/{actions_ui,controls,icons,inputs,navigation,collections,feedback,monitoring,media/*,media_controls,tiles,header_menu,scrollbar,interaction,text_field,document}` | Data-in, intent-out reusable controls across actions, inputs (natural wheel, click, drag, and keyboard adjustment), navigation, collections (`VIRTUALIZE_THRESHOLD`, `virtual_data_table`, `virtual_tree`, `virtual_grid`), dual-axis bidirectional `scrollbar`, feedback, resolution-aware monitoring (`line_graph`, `sparkline`, gauges, `bar_chart`, `level_meter`), and production/media (`scrubber`, `timeline`, `time_ruler`, `track_header`, `waveform_view`, `thumbnail_strip`, `virtual_thumbnail_strip`, `precision_knob`), adaptable to `PresentationMode::{Compact, Detailed}`. |
 | Surfaces | `surfaces/{header,chrome,work_surface,workspace,island,popover,menu,sheet,overlay,immersive,presence}.rs` | `AppHeader`, window chrome, continuous `WorkSurface` and resizable `SplitWorkspace`, `Island` and `control_island`, trigger-attached `AnchoredPopover`, `PopupMenu` and `select_field`, `SideSheet`, `ImmersiveSurface`, overlays and temporary surface lifecycle. |
 | Shared motion & transitions | `motion/{value,composite,chrome}.rs` | Interruptible Hermite `MotionValue`, `MotionKind`/`MotionPolicy` (reduced motion and keyboard-immediate), `FeedbackMotion`, `MotionPoint`/`MotionSize`/`MotionRect`, `SurfaceTransform` (coordinated bounds, opacity, clipping and input gating), `ContextChrome`, and `request_frame_if_moving`. |
 
@@ -39,21 +39,21 @@ rechecks availability and authority. `model::{VirtualRows, Stream, Draft}` cover
 viewport bounds, retained stream rows with eviction counts, and explicit settings
 transactions with conflict detection.
 
-`interaction::ModalScope` presents one decision and restores focus on deliberate
+`ModalScope` presents one decision and restores focus on deliberate
 close. `over` is the standard form: the work stays rendered and in place behind
 the scrim but receives no pointer input, Tab stays in the dialog, and shortcuts
 stop there. Plain typed characters still bubble because text entry relies on it,
 so a host that binds bare letters checks `is_open`. `dialog` builds the dialog
-alone for hosts that render it instead of their content. `interaction::virtual_list` renders only the
-visible range, with `selectable_row` for keyboard and accessibility cues. Large
+alone for hosts that render it instead of their content. `virtual_list` renders only the
+visible range; pair it with `list_row` for keyboard and accessibility cues. Large
 tables, trees, grids, and horizontal thumbnail strips share this viewport-windowed
 pattern (`virtual_data_table`, `virtual_tree`, `virtual_grid`,
 `virtual_thumbnail_strip`), while small collections (`<= VIRTUALIZE_THRESHOLD`)
-render directly. Shared `scrollbar` supports both `UniformListScrollHandle` and
-dual-axis `ScrollHandle` (`render_scrollbar`, `render_scroll_bar`) with click,
+render directly. Shared `scrollbar` takes either a `UniformListScrollHandle` or a
+dual-axis `ScrollHandle` and an `Axis`, with click,
 drag, and wheel synchronization and bounded geometry on short tracks. Dense
 `line_graph`, `sparkline`, and `waveform_view` displays downsample to rendered
-pixel resolution (`downsample_series`, `downsample_peaks`) while preserving
+pixel resolution while preserving
 peaks, troughs, and `None` gaps. The native gallery's Interaction page exercises
 a million virtual rows, a tree, typed commands and a settings draft. The private
 `interaction_check` tests actual modal keyboard routing, activation, cancellation

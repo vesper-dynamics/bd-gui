@@ -1,8 +1,7 @@
 //! Private native GPUI smoke: modal focus, virtual rows and shared command activation.
 use bd_gui::{
-    ActionAvailability, AppWindowSpec, ButtonVariant, TextField, action_button,
-    interaction::{ModalScope, selectable_row, virtual_list},
-    keyboard_group,
+    ActionAvailability, AppWindowSpec, ButtonVariant, ModalScope, TextField, action_button,
+    keyboard_group, list_row, virtual_list,
 };
 use gpui::{
     App, AppContext, Context, Entity, Focusable, KeyDownEvent, KeyUpEvent, Keystroke,
@@ -52,7 +51,9 @@ impl gpui::Render for Fixture {
                 &self.scroll,
                 move |i, _, _| {
                     count.set(count.get() + 1);
-                    selectable_row(("row", i), false, format!("Row {i}"))
+                    list_row(("row", i), false)
+                        .h(bd_gui::scale_font(gpui::px(28.)))
+                        .child(format!("Row {i}"))
                 },
             )))
     }
@@ -76,12 +77,13 @@ fn main() {
         let opening = cx.open_window(
             AppWindowSpec::standard("org.babydragon.interaction.check")
                 .unwrap()
-                .options(cx, None),
+                .options(cx),
             |_, cx| {
                 cx.new(|cx| Fixture {
                     modal: ModalScope::new(cx),
-                    field: cx
-                        .new(|cx| TextField::new("Background", "", "unchanged", 64, cx).unwrap()),
+                    field: cx.new(|cx| {
+                        TextField::try_new("Background", "", "unchanged", 64, cx).unwrap()
+                    }),
                     rows: Rc::new(Cell::new(0)),
                     scroll: UniformListScrollHandle::new(),
                     activated: 0,

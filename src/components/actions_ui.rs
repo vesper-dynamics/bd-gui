@@ -2,8 +2,8 @@
 
 use crate::{
     appearance::{
-        BorderRole, ControlTone, InteractionState, Shape, Space, TextRole, apply_state, apply_text,
-        border_style, color,
+        BorderRole, ButtonVariant, InteractionState, Shape, Space, TextRole, apply_state,
+        apply_text, border_style, color,
     },
     components::controls::{pill, segmented_track},
     primitives::focus::focus_ring,
@@ -82,7 +82,7 @@ pub fn segmented_control(
         if mode == PresentationMode::Compact {
             apply_state(
                 div(),
-                ControlTone::Ghost,
+                ButtonVariant::Ghost,
                 if active {
                     InteractionState::selected()
                 } else {
@@ -100,7 +100,7 @@ pub fn segmented_control(
             .on_click(move |_, w, cx| cb(index, w, cx))
             .child(apply_text(div(), TextRole::Meta).child(*label))
         } else {
-            pill(label, label, active).on_click(move |_, w, cx| cb(index, w, cx))
+            pill((id_prefix, index), label, active).on_click(move |_, w, cx| cb(index, w, cx))
         }
     }))
 }

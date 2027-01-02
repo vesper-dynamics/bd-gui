@@ -1,23 +1,23 @@
 //! Collection components: tree rows, data tables, responsive grids, and
-//! unified virtualized variants built on `interaction::virtual_list` and
-//! `scrollbar::render_scrollbar`.
+//! unified virtualized variants built on `virtual_list` and
+//! [`scrollbar`](fn@crate::scrollbar).
 
 use crate::{
     appearance::{
-        BorderRole, ControlTone, InteractionState, Shape, Space, SurfaceRole, TextRole,
+        BorderRole, ButtonVariant, InteractionState, Shape, Space, SurfaceRole, TextRole,
         apply_state, apply_surface, apply_text, border_style, color,
     },
     components::{
         icons::Icon,
         interaction::virtual_list,
-        scrollbar::{ScrollbarState, render_scrollbar},
+        scrollbar::{ScrollbarState, scrollbar},
     },
     primitives::{drawing::icon_glyph, focus::focus_ring},
 };
 use bd_theme::Role;
 use gpui::{
-    App, Context, Div, ElementId, IntoElement, SharedString, Stateful, UniformListScrollHandle,
-    Window, div, prelude::*, px,
+    App, Axis, Context, Div, ElementId, IntoElement, SharedString, Stateful,
+    UniformListScrollHandle, Window, div, prelude::*, px,
 };
 use std::rc::Rc;
 
@@ -25,13 +25,8 @@ use std::rc::Rc;
 /// viewport virtualization. Small collections avoid virtualization overhead.
 pub const VIRTUALIZE_THRESHOLD: usize = 64;
 
-/// Whether a collection with `count` items benefits from viewport virtualization.
-pub const fn should_virtualize(count: usize) -> bool {
-    count > VIRTUALIZE_THRESHOLD
-}
-
 /// Number of virtualized grid rows needed for `item_count` items across `columns`.
-pub const fn grid_row_count(item_count: usize, columns: usize) -> usize {
+const fn grid_row_count(item_count: usize, columns: usize) -> usize {
     let cols = if columns == 0 { 1 } else { columns };
     item_count.div_ceil(cols)
 }
@@ -56,7 +51,7 @@ pub fn tree_row(
         InteractionState::resting()
     };
     focus_ring(
-        apply_state(div(), ControlTone::Ghost, state)
+        apply_state(div(), ButtonVariant::Ghost, state)
             .id(id)
             .role(gpui::Role::TreeItem)
             .aria_label(label.clone())
@@ -178,7 +173,7 @@ fn render_table_row(
         InteractionState::resting()
     };
     focus_ring(
-        apply_state(div(), ControlTone::Ghost, state)
+        apply_state(div(), ButtonVariant::Ghost, state)
             .id((id_prefix, 1000 + row_idx))
             .role(gpui::Role::Row)
             .aria_selected(is_selected)
@@ -286,19 +281,20 @@ pub fn virtual_data_table<V: 'static>(
                 .w_full()
                 .flex()
                 .child(div().flex_1().min_w(px(0.)).h_full().child(list))
-                .child(render_scrollbar(
+                .child(scrollbar(
                     "virtual-table-scrollbar",
-                    scroll,
+                    &scroll,
+                    Axis::Vertical,
                     scrollbar_state,
                     cx,
                 )),
         )
 }
 
-/// Virtualized tree container pairing `interaction::virtual_list` with a
+/// Virtualized tree container pairing `virtual_list` with a
 /// synchronized vertical scrollbar over flattened visible tree rows.
 pub fn virtual_tree<V: 'static, R: IntoElement + 'static>(
-    id: &'static str,
+    id: impl Into<ElementId>,
     row_count: usize,
     scroll: UniformListScrollHandle,
     scrollbar_state: ScrollbarState,
@@ -312,9 +308,10 @@ pub fn virtual_tree<V: 'static, R: IntoElement + 'static>(
         .flex()
         .overflow_hidden()
         .child(div().flex_1().min_w(px(0.)).h_full().child(list))
-        .child(render_scrollbar(
+        .child(scrollbar(
             "virtual-tree-scrollbar",
-            scroll,
+            &scroll,
+            Axis::Vertical,
             scrollbar_state,
             cx,
         ))
@@ -330,7 +327,7 @@ pub fn grid_view(gap: gpui::Pixels, items: impl IntoIterator<Item = impl IntoEle
 /// a synchronized vertical scrollbar.
 #[allow(clippy::too_many_arguments)]
 pub fn virtual_grid<V: 'static, R: IntoElement + 'static>(
-    id: &'static str,
+    id: impl Into<ElementId>,
     item_count: usize,
     columns: usize,
     gap: gpui::Pixels,
@@ -365,9 +362,10 @@ pub fn virtual_grid<V: 'static, R: IntoElement + 'static>(
         .flex()
         .overflow_hidden()
         .child(div().flex_1().min_w(px(0.)).h_full().p(gap).child(list))
-        .child(render_scrollbar(
+        .child(scrollbar(
             "virtual-grid-scrollbar",
-            scroll,
+            &scroll,
+            Axis::Vertical,
             scrollbar_state,
             cx,
         ))
@@ -378,11 +376,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn virtualization_threshold_and_grid_row_math_are_consistent() {
-        assert!(!should_virtualize(0));
-        assert!(!should_virtualize(VIRTUALIZE_THRESHOLD));
-        assert!(should_virtualize(VIRTUALIZE_THRESHOLD + 1));
-
+    fn grid_row_math_covers_partial_rows_and_zero_columns() {
         assert_eq!(grid_row_count(0, 4), 0);
         assert_eq!(grid_row_count(1, 4), 1);
         assert_eq!(grid_row_count(8, 4), 2);

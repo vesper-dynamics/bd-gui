@@ -18,7 +18,7 @@ struct Gallery {
 impl Gallery {
     fn new(cx: &mut Context<Self>, anchored: bool) -> Self {
         let draft = cx.new(|cx| {
-            TextField::new("Draft", "Add a thought…", "", 4096, cx).expect("fixture text")
+            TextField::try_new("Draft", "Add a thought…", "", 4096, cx).expect("fixture text")
         });
         cx.observe(&draft, |_, _, cx| cx.notify()).detach();
         Self {
@@ -96,13 +96,14 @@ impl Render for Gallery {
                         self.draft.read(cx).text().chars().count()
                     )),
             );
-        let overlay = self
-            .island
-            .render(window, self.state, false, compact, details);
-        let client = matches!(
-            window.window_decorations(),
-            bd_gui::ui::Decorations::Client { .. }
+        let overlay = self.island.render(
+            window,
+            self.state,
+            bd_gui::motion::MotionPolicy::standard(),
+            compact,
+            details,
         );
+        let client = bd_gui::is_client_decorated(window);
         let header = bd_gui::titlebar_shell()
             .when(self.anchored, |header| {
                 header.child(
@@ -175,10 +176,9 @@ impl Render for Gallery {
 
 fn main() {
     let anchored = std::env::args().any(|arg| arg == "--anchored");
-    bd_gui::run_standard_window(
-        "org.babydragon.island-gallery",
-        "Activity island",
-        true,
-        move |_, cx| Gallery::new(cx, anchored),
-    );
+    let spec = bd_gui::AppWindowSpec::standard("org.babydragon.island-gallery")
+        .expect("valid gallery ID")
+        .with_title("Activity island")
+        .with_transparent(true);
+    bd_gui::RuntimeApp::new().run_window(spec, move |_, cx| Gallery::new(cx, anchored));
 }

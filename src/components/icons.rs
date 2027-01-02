@@ -7,7 +7,7 @@
 //! The few original Baby Dragon symbols live in `assets/icons/baby-dragon`.
 use crate::theme::color;
 use bd_theme::Role;
-use gpui::{AssetSource, Div, Result, SharedString, Stateful, prelude::*, px};
+use gpui::{AssetSource, Div, ElementId, Result, SharedString, Stateful, prelude::*, px};
 use std::borrow::Cow;
 
 /// Built-in Material Symbols Rounded icons for Baby Dragon desktop applications.
@@ -409,7 +409,7 @@ pub fn icon_view(icon: Icon, size_px: f32, role: Role) -> impl IntoElement {
 
 /// Compact accessible icon button with hover tooltip and active selection state.
 pub fn icon_button(
-    id: &'static str,
+    id: impl Into<ElementId>,
     icon: Icon,
     hint: &'static str,
     selected: bool,

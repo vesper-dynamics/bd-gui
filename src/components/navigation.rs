@@ -2,14 +2,14 @@
 
 use crate::{
     appearance::{
-        BorderRole, ControlTone, InteractionState, Shape, Space, SurfaceRole, TextRole,
+        BorderRole, ButtonVariant, InteractionState, Shape, Space, SurfaceRole, TextRole,
         apply_state, apply_surface, apply_text, border_style, color,
     },
     components::{actions_ui::PresentationMode, controls::kbd, icons::Icon},
     primitives::{
         drawing::icon_glyph,
         focus::focus_ring,
-        layout::{cluster, spacer},
+        layout::{row, spacer},
     },
 };
 use bd_theme::Role;
@@ -50,7 +50,7 @@ pub fn tab_strip(
             focus_ring(
                 apply_state(
                     div(),
-                    ControlTone::Ghost,
+                    ButtonVariant::Ghost,
                     if is_active {
                         InteractionState::selected()
                     } else {
@@ -136,7 +136,7 @@ pub fn breadcrumbs(
 ) -> Div {
     let cb = Rc::new(on_navigate);
     let last = segments.len().saturating_sub(1);
-    let mut trail = cluster(Space::XXS).min_w(px(0.)).overflow_hidden();
+    let mut trail = row().gap(Space::XXS).min_w(px(0.)).overflow_hidden();
     for (index, segment) in segments.iter().enumerate() {
         let is_current = index == last;
         if index > 0 {
@@ -207,7 +207,7 @@ pub fn action_palette(
             } else {
                 InteractionState::resting()
             };
-            let row = apply_state(div(), ControlTone::Ghost, state)
+            let row = apply_state(div(), ButtonVariant::Ghost, state)
                 .id((id_prefix, index))
                 .role(gpui::Role::Button)
                 .aria_label(item.label.clone())
@@ -232,7 +232,7 @@ pub fn action_palette(
 }
 
 /// Clamp a 1-based page index cleanly into `1..=total.max(1)`.
-pub fn clamp_page(page: usize, total: usize) -> usize {
+fn clamp_page(page: usize, total: usize) -> usize {
     page.clamp(1, total.max(1))
 }
 
@@ -252,7 +252,8 @@ pub fn pagination(
     let cb_next = cb;
     let _ = id.into();
 
-    cluster(Space::XS)
+    row()
+        .gap(Space::XS)
         .px(Space::XS)
         .py(Space::XXS)
         .rounded(Shape::md())
@@ -261,7 +262,7 @@ pub fn pagination(
         .child(
             apply_state(
                 div(),
-                ControlTone::Ghost,
+                ButtonVariant::Ghost,
                 if can_prev {
                     InteractionState::resting()
                 } else {
@@ -285,7 +286,7 @@ pub fn pagination(
         .child(
             apply_state(
                 div(),
-                ControlTone::Ghost,
+                ButtonVariant::Ghost,
                 if can_next {
                     InteractionState::resting()
                 } else {

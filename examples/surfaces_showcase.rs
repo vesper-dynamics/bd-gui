@@ -7,21 +7,19 @@
 use bd_gui::{
     ActionAvailability, AnchoredPopover, AppHeader, AppWindowSpec, BarDatum, ButtonVariant,
     HeaderMenuIntent, HeaderMenuState, Icon, ImmersiveSurface, Island, IslandAlignment,
-    IslandAnchor, IslandState, MenuEntry, MenuItem, PopoverPlacement, PopupMenu, PresentationMode,
-    Role, ScrollAxis, ScrollPosition, SheetEdge, SideSheet, SortOrder, Space, SplitWorkspace,
-    SurfaceRole, TabItem, TableColumn, TextField, TextRole, WorkspaceContent, WorkspaceIntent,
-    apply_surface, apply_text, attached_header_menu, bar_chart, button_variant, cluster,
-    control_island, data_table, header_menu_dropdown, icon_button,
-    interaction::ModalScope,
-    keyboard_group, level_meter, line_graph, live_metric_card,
-    media_controls::{media_island, transport_button},
-    menu_value_row,
+    IslandAnchor, IslandState, MenuEntry, MenuItem, ModalScope, PopoverPlacement, PopupMenu,
+    PresentationMode, Role, ScrollAxis, ScrollPosition, SheetEdge, SideSheet, SortOrder, Space,
+    SplitWorkspace, SurfaceRole, TabItem, TableColumn, TextField, TextRole, WorkspaceContent,
+    WorkspaceIntent, apply_surface, apply_text, attached_header_menu, bar_chart, button, col,
+    control_island, data_table, header_menu_dropdown, icon_button, keyboard_group, level_meter,
+    line_graph, live_metric_card, media_island, menu_value_row,
     motion::{LEAVE, MORPH, MotionPolicy},
     precision_knob,
     prelude::*,
-    radial_gauge, region,
+    radial_gauge, region, row,
     runtime::{RuntimeApp, open_window},
-    scroll_area, scroll_to_y, scrubber, select_field, spacer, stack, status_indicator, tab_strip,
+    scroll_area, scroll_to_y, scrubber, select_field, spacer, status_indicator, tab_strip,
+    transport_button,
     ui::{
         App, Context, Entity, FocusHandle, IntoElement, KeyDownEvent, Keystroke, MouseButton,
         MouseDownEvent, PlatformInput, Render, ScrollHandle, Window, div, px,
@@ -86,7 +84,7 @@ struct SurfacesShowcase {
 impl SurfacesShowcase {
     fn new(cx: &mut Context<Self>) -> Self {
         let doc_title = cx.new(|cx| {
-            TextField::new(
+            TextField::try_new(
                 "Document title",
                 "Untitled",
                 "Baby Dragon Surface Composition",
@@ -200,7 +198,8 @@ impl SurfacesShowcase {
                 cx.notify();
             }),
         );
-        let right = cluster(Space::XS)
+        let right = row()
+            .gap(Space::XS)
             .child(
                 self.popover.trigger(
                     icon_button(
@@ -246,7 +245,6 @@ impl SurfacesShowcase {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let policy = MotionPolicy::from_app(cx);
-        let reduced = policy.reduced;
 
         let leading_toggle = icon_button(
             "ws-lead-toggle",
@@ -269,7 +267,8 @@ impl SurfacesShowcase {
             cx.notify();
         }));
 
-        let outline = stack(Space::XS)
+        let outline = col()
+            .gap(Space::XS)
             .p(Space::MD)
             .child(apply_text(div(), TextRole::Heading).child("Outline"))
             .child(apply_text(div(), TextRole::Meta).child("1. Continuous surface"))
@@ -277,15 +276,15 @@ impl SurfacesShowcase {
             .child(apply_text(div(), TextRole::Meta).child("3. Activity islands"));
 
         let title_text = self.doc_title.read(cx).text().to_owned();
-        let primary = stack(Space::MD)
+        let primary = col().gap(Space::MD)
             .size_full()
             .p(Space::LG)
             .track_focus(&self.primary_focus)
             .child(
-                cluster(Space::SM)
+                row().gap(Space::SM)
                     .child(div().flex_1().child(self.doc_title.clone()))
                     .child(
-                        button_variant(
+                        button(
                             "ws-split-toggle",
                             if self.intent.split_open {
                                 "Close split"
@@ -311,14 +310,14 @@ impl SurfacesShowcase {
                             cx.notify();
                         }),
                     )
-                    .child(stack(Space::SM).children((1..=28).map(|i| {
+                    .child(col().gap(Space::SM).children((1..=28).map(|i| {
                         apply_text(div(), TextRole::Body).child(format!(
                             "Paragraph {i} — Primary sheet stays live while sidebars, split panes, and islands animate."
                         ))
                     }))),
             );
 
-        let preview = apply_surface(stack(Space::SM), SurfaceRole::Raised)
+        let preview = apply_surface(col().gap(Space::SM), SurfaceRole::Raised)
             .size_full()
             .p(Space::LG)
             .child(apply_text(div(), TextRole::Heading).child("Live Preview"))
@@ -349,7 +348,8 @@ impl SurfacesShowcase {
                 cx.notify();
             }),
         );
-        let inspector = stack(Space::SM)
+        let inspector = col()
+            .gap(Space::SM)
             .p(Space::MD)
             .child(apply_text(div(), TextRole::Heading).child("Inspector"))
             .child(density)
@@ -360,7 +360,7 @@ impl SurfacesShowcase {
                 PresentationMode::Detailed,
             ))
             .child(
-                button_variant(
+                button(
                     "ws-island-cycle",
                     "Toggle activity island",
                     ButtonVariant::Secondary,
@@ -390,7 +390,8 @@ impl SurfacesShowcase {
             }),
         );
 
-        let island_compact = cluster(Space::SM)
+        let island_compact = row()
+            .gap(Space::SM)
             .px(Space::SM)
             .child(status_indicator(
                 "Sync",
@@ -400,7 +401,7 @@ impl SurfacesShowcase {
             ))
             .child(spacer())
             .child(
-                button_variant(
+                button(
                     "island-expand",
                     if self.island_state == IslandState::Expanded {
                         "Collapse"
@@ -418,7 +419,8 @@ impl SurfacesShowcase {
                     cx.notify();
                 })),
             );
-        let island_body = stack(Space::XS)
+        let island_body = col()
+            .gap(Space::XS)
             .p(Space::MD)
             .child(apply_text(div(), TextRole::Label).child("Background activity"))
             .child(
@@ -429,7 +431,7 @@ impl SurfacesShowcase {
         let island_layer = self.activity_island.render(
             window,
             self.island_state,
-            reduced,
+            policy,
             island_compact,
             island_body,
         );
@@ -445,13 +447,13 @@ impl SurfacesShowcase {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let reduced = MotionPolicy::from_app(cx).reduced;
+        let policy = MotionPolicy::from_app(cx);
         let pinned = !self.playing || self.popover.is_open() || self.sheet.is_open();
         let peaks = [
             0.25, 0.52, 0.78, 0.94, 0.68, 0.41, 0.62, 0.88, 0.97, 0.59, 0.38, 0.74, 0.85, 0.48,
             0.31, 0.66, 0.83, 0.46, 0.29, 0.54, 0.72, 0.43, 0.26, 0.20,
         ];
-        let content = apply_surface(stack(Space::LG), SurfaceRole::Canvas)
+        let content = apply_surface(col().gap(Space::LG), SurfaceRole::Canvas)
             .size_full()
             .p(Space::XXL)
             .justify_center()
@@ -466,9 +468,9 @@ impl SurfacesShowcase {
 
         let top_bar = self.render_header(window, 1.0, cx);
         let controls = control_island(
-            IslandAnchor::Bottom,
             IslandAlignment::Center,
-            cluster(Space::MD)
+            row()
+                .gap(Space::MD)
                 .w(px(560.))
                 .child(media_island().child(transport_button(
                     "imm-play",
@@ -515,7 +517,7 @@ impl SurfacesShowcase {
         self.immersive.render(
             window,
             pinned,
-            reduced,
+            policy,
             content,
             Some(top_bar),
             Some(controls),
@@ -582,11 +584,13 @@ impl SurfacesShowcase {
             vec!["bd-gui".into(), "Idle".into(), "0.0%".into()],
         ];
 
-        let primary = stack(Space::MD)
+        let primary = col()
+            .gap(Space::MD)
             .size_full()
             .p(Space::LG)
             .child(
-                cluster(Space::MD)
+                row()
+                    .gap(Space::MD)
                     .child(live_metric_card(
                         "CPU",
                         "58",
@@ -619,7 +623,8 @@ impl SurfacesShowcase {
                 }),
             ));
 
-        let trailing = stack(Space::MD)
+        let trailing = col()
+            .gap(Space::MD)
             .p(Space::MD)
             .child(apply_text(div(), TextRole::Heading).child("Breakdown"))
             .child(bar_chart(&bars, 96.))
@@ -661,7 +666,8 @@ impl Render for SurfacesShowcase {
 
         let popover_layer = self.popover.render(
             window,
-            stack(Space::SM)
+            col()
+                .gap(Space::SM)
                 .child(apply_text(div(), TextRole::Heading).child("Activity"))
                 .child(
                     apply_text(div(), TextRole::Meta)
@@ -705,7 +711,8 @@ impl Render for SurfacesShowcase {
         let sheet_layer = self.sheet.render(
             window,
             "Review Sheet",
-            stack(Space::SM)
+            col()
+                .gap(Space::SM)
                 .child(
                     apply_text(div(), TextRole::Body)
                         .child("Contextual review drawer connected to the current work surface."),
@@ -737,23 +744,24 @@ impl Render for SurfacesShowcase {
         if !self.clear_dialog.is_open() {
             return keyboard_group(frame);
         }
-        let actions = cluster(Space::SM)
+        let actions = row()
+            .gap(Space::SM)
             .child(spacer())
             .child(
-                button_variant("clear-cancel", "Cancel", ButtonVariant::Secondary).on_click(
-                    cx.listener(|this, _, window, cx| {
+                button("clear-cancel", "Cancel", ButtonVariant::Secondary).on_click(cx.listener(
+                    |this, _, window, cx| {
                         this.clear_dialog.close(window, cx);
                         cx.notify();
-                    }),
-                ),
+                    },
+                )),
             )
             .child(
-                button_variant("clear-confirm", "Clear", ButtonVariant::Danger).on_click(
-                    cx.listener(|this, _, window, cx| {
+                button("clear-confirm", "Clear", ButtonVariant::Danger).on_click(cx.listener(
+                    |this, _, window, cx| {
                         this.clear_dialog.close(window, cx);
                         cx.notify();
-                    }),
-                ),
+                    },
+                )),
             );
         keyboard_group(self.clear_dialog.over(
             frame,
@@ -774,13 +782,13 @@ fn main() {
     let done = passed.clone();
 
     RuntimeApp::new()
-        .headless(headless)
-        .theme_sync(!headless)
+        .with_headless(headless)
+        .with_theme_sync(!headless)
         .run(move |cx: &mut App| {
             let spec = AppWindowSpec::standard("org.babydragon.surfaces")
                 .expect("valid surfaces showcase ID")
-                .title("Baby Dragon · Surfaces Showcase")
-                .transparent(true);
+                .with_title("Baby Dragon · Surfaces Showcase")
+                .with_transparent(true);
             let opening = open_window(cx, &spec, |_, cx| SurfacesShowcase::new(cx));
             cx.spawn(async move |cx| {
                 let handle = opening.await.expect("open surfaces showcase window");
@@ -864,8 +872,10 @@ fn main() {
                             // 4. Verify ImmersiveSurface recedes cleanly to idle.
                             let now = Instant::now();
                             view.immersive.leave();
-                            let _ = view.immersive.sample(now, false, false);
-                            let (op, moving) = view.immersive.sample(now + LEAVE, false, false);
+                            let _ = view.immersive.sample(now, false, MotionPolicy::standard());
+                            let (op, moving) =
+                                view.immersive
+                                    .sample(now + LEAVE, false, MotionPolicy::standard());
                             assert_eq!(op, 0.);
                             assert!(!moving);
                         });

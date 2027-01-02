@@ -1,8 +1,9 @@
 //! Exercise the actual GPUI adapters on a private headless platform. No real
 //! desktop, clipboard, input device, GPU or user files are used.
 use bd_gui::{
-    ActionAvailability, AppWindowSpec, ButtonVariant, TextField, action_button, keyboard_group,
-    list_row, pill, select_button, toggle_row, tool,
+    ActionAvailability, AppWindowSpec, ButtonVariant, PopoverPlacement, PopupMenu,
+    PresentationMode, TextField, action_button, keyboard_group, list_row, pill, segmented_control,
+    select_field, toggle_row, tool,
 };
 use gpui::{
     App, AppContext, Context, Entity, EntityInputHandler, Focusable, KeyDownEvent, KeyUpEvent,
@@ -16,11 +17,12 @@ use std::{
 struct Fixture {
     field: Entity<TextField>,
     second: Entity<TextField>,
+    select: PopupMenu,
     activations: Rc<Cell<u32>>,
 }
 
 impl gpui::Render for Fixture {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let ready = self.activations.clone();
         let disabled = self.activations.clone();
         let toggle = self.activations.clone();
@@ -47,10 +49,16 @@ impl gpui::Render for Fixture {
                 toggle_row("toggle", "Fixture switch", false)
                     .on_click(move |_, _, _| toggle.set(toggle.get() + 1)),
             )
-            .child(
-                select_button("select", "Fixture selector", "One")
-                    .on_click(move |_, _, _| select.set(select.get() + 1)),
-            )
+            .child(select_field(
+                &self.select,
+                window,
+                "select",
+                "Fixture selector",
+                &["One".into(), "Two".into()],
+                0,
+                move |_, _| select.set(select.get() + 1),
+                |_, _, _| {},
+            ))
             .child(
                 list_row("list", false)
                     .child("Fixture row")
@@ -64,6 +72,17 @@ impl gpui::Render for Fixture {
                 pill("pill", "Fixture pill", false)
                     .on_click(move |_, _, _| pill_action.set(pill_action.get() + 1)),
             )
+            // Two groups with the same labels: every segment must stay its own tab stop.
+            .children(["segments-a", "segments-b"].map(|id| {
+                let count = self.activations.clone();
+                segmented_control(
+                    id,
+                    &["One", "Two"],
+                    0,
+                    PresentationMode::Detailed,
+                    move |_, _, _| count.set(count.get() + 1),
+                )
+            }))
             .child(action_button(
                 "disabled",
                 "Disabled",
@@ -102,7 +121,7 @@ fn main() {
     let passed = Rc::new(Cell::new(false));
     let result = passed.clone();
     gpui_platform::headless().run(move |cx: &mut App| {
-        bd_gui::theme_sync::start_with_store(cx, store, bd_gui::DesktopTheme::Vesper, None);
+        bd_gui::start_theme_sync_with_store(cx, store, bd_gui::DesktopTheme::Vesper, None);
         assert_eq!(bd_gui::active_font_scale(), scale);
         let activations = Rc::new(Cell::new(0));
         let c = activations.clone();
@@ -111,16 +130,19 @@ fn main() {
         let window = cx.open_window(
             AppWindowSpec::standard("org.babydragon.foundation.check")
                 .unwrap()
-                .options(cx, None),
+                .options(cx),
             move |_, cx| {
-                let field = cx
-                    .new(|cx| TextField::new("Synthetic field", "Input…", "abc", 64, cx).unwrap());
-                let second = cx
-                    .new(|cx| TextField::new("Second field", "Other input…", "z", 64, cx).unwrap());
+                let field = cx.new(|cx| {
+                    TextField::try_new("Synthetic field", "Input…", "abc", 64, cx).unwrap()
+                });
+                let second = cx.new(|cx| {
+                    TextField::try_new("Second field", "Other input…", "z", 64, cx).unwrap()
+                });
                 *field_slot.borrow_mut() = Some((field.clone(), second.clone()));
-                cx.new(|_| Fixture {
+                cx.new(|cx| Fixture {
                     field,
                     second,
+                    select: PopupMenu::new(PopoverPlacement::BelowStart, 180., cx),
                     activations: c,
                 })
             },
@@ -171,7 +193,7 @@ fn main() {
                     press(window, app, "enter");
                     window.draw(app).clear(app);
                     assert_eq!(activations.get(), 1);
-                    for expected in 2..=6 {
+                    for expected in 2..=10 {
                         press(window, app, "tab");
                         window.draw(app).clear(app);
                         press(window, app, "space");

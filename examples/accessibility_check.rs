@@ -53,14 +53,14 @@ fn main() {
         let opening = app.open_window(
             AppWindowSpec::standard("org.babydragon.accessibility.check")
                 .unwrap()
-                .options(app, None),
+                .options(app),
             |window, cx| {
                 window.set_window_title("Baby Dragon Accessibility Fixture");
                 let field = cx.new(|cx| {
-                    TextField::new("Search fixture", "", "a😀 e\u{301}", 64, cx).unwrap()
+                    TextField::try_new("Search fixture", "", "a😀 e\u{301}", 64, cx).unwrap()
                 });
                 let doc = cx.new(|cx| {
-                    DocumentField::new("Document fixture", "first\n😀second", 1024, cx).unwrap()
+                    DocumentField::try_new("Document fixture", "first\n😀second", 1024, cx).unwrap()
                 });
                 cx.new(|_| Fixture {
                     field,

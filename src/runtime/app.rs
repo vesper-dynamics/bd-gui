@@ -1,10 +1,10 @@
 //! Application and window lifecycle helpers for `bd-gui` consumers.
 use crate::{
-    AppWindowSpec, DesktopTheme, IconAssets, SurfaceError,
-    appearance::sync::{start_theme_sync, start_theme_sync_with_preview},
+    AppWindowSpec, DesktopTheme, IconAssets,
+    appearance::{start_theme_sync, start_theme_sync_with_preview},
     primitives::ui::{
-        App, AppContext, Application, Bounds, Context, Entity, QuitMode, Render, Task, Window,
-        WindowBounds, WindowHandle, WindowOptions, px, size,
+        App, AppContext, Application, Context, Decorations, Entity, QuitMode, Render, SharedString,
+        Task, Window, WindowHandle,
     },
 };
 
@@ -46,25 +46,25 @@ impl RuntimeApp {
     }
 
     /// Run on the private headless platform instead of connecting to a display server.
-    pub const fn headless(mut self, headless: bool) -> Self {
+    pub const fn with_headless(mut self, headless: bool) -> Self {
         self.headless = headless;
         self
     }
 
     /// Select the shutdown policy for this application.
-    pub const fn shutdown(mut self, shutdown: ShutdownPolicy) -> Self {
+    pub const fn with_shutdown(mut self, shutdown: ShutdownPolicy) -> Self {
         self.shutdown = shutdown;
         self
     }
 
     /// Enable or disable automatic `bd-theme` synchronization on startup (enabled by default).
-    pub const fn theme_sync(mut self, enabled: bool) -> Self {
+    pub const fn with_theme_sync(mut self, enabled: bool) -> Self {
         self.theme_sync = enabled;
         self
     }
 
     /// Start theme synchronization with a process-local initial preview theme.
-    pub const fn theme_preview(mut self, preview: DesktopTheme) -> Self {
+    pub const fn with_theme_preview(mut self, preview: DesktopTheme) -> Self {
         self.theme_sync = true;
         self.theme_preview = Some(preview);
         self
@@ -103,6 +103,20 @@ impl RuntimeApp {
             setup(cx);
         });
     }
+
+    /// Launch the application with one window from `spec` and activate it. Reports to
+    /// standard error and quits if the window cannot be opened.
+    pub fn run_window<V: Render + 'static>(
+        self,
+        spec: AppWindowSpec,
+        build: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static,
+    ) {
+        self.run(move |cx| {
+            let label = spec.label().to_owned();
+            let opening = open_window(cx, &spec, build);
+            spawn_and_activate(cx, opening, label);
+        });
+    }
 }
 
 /// Native application with the Linux window backends and Material Symbols assets enabled.
@@ -110,45 +124,10 @@ pub fn application() -> Application {
     gpui_platform::application().with_assets(IconAssets)
 }
 
-/// Center the initial window and leave resizing to the desktop.
-pub fn window_options(cx: &App) -> WindowOptions {
-    WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-            None,
-            size(px(1240.), px(760.)),
-            cx,
-        ))),
-        window_min_size: Some(size(px(480.), px(400.))),
-        ..Default::default()
-    }
-}
-
-/// Request a host-drawn title strip on Linux. Check the negotiated decorations
-/// before drawing controls. Other platforms retain their native frame.
-pub fn client_window(cx: &App) -> WindowOptions {
-    let options = window_options(cx);
-    #[cfg(target_os = "linux")]
-    let options = WindowOptions {
-        window_decorations: Some(gpui::WindowDecorations::Client),
-        ..options
-    };
-    options
-}
-
 /// Native headless application with embedded Material Symbols assets enabled.
 /// Used by `--headless-check` smoke tests without requiring a display server.
 pub fn headless_application() -> Application {
     gpui_platform::headless().with_assets(IconAssets)
-}
-
-/// Enable transparent window background on Linux for client-decorated rounded frames.
-pub fn apply_transparent_background(options: &mut WindowOptions) {
-    #[cfg(target_os = "linux")]
-    {
-        options.window_background = gpui::WindowBackgroundAppearance::Transparent;
-    }
-    #[cfg(not(target_os = "linux"))]
-    let _ = options;
 }
 
 /// Install a close guard on `window` backed by a weak reference to `entity`.
@@ -172,8 +151,8 @@ pub fn open_window<V: Render + 'static>(
     spec: &AppWindowSpec,
     build: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static,
 ) -> Task<gpui::Result<WindowHandle<V>>> {
-    let options = spec.options(cx, None);
-    let title = spec.title_str().map(str::to_owned);
+    let options = spec.options(cx);
+    let title = spec.title().map(str::to_owned);
     cx.open_window(options, move |window, cx| {
         if let Some(title) = title {
             window.set_window_title(&title);
@@ -189,8 +168,8 @@ pub fn open_window_with_guard<V: Render + 'static>(
     build: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static,
     can_close: impl Fn(&mut V, &mut Window, &mut Context<V>) -> bool + 'static,
 ) -> Task<gpui::Result<WindowHandle<V>>> {
-    let options = spec.options(cx, None);
-    let title = spec.title_str().map(str::to_owned);
+    let options = spec.options(cx);
+    let title = spec.title().map(str::to_owned);
     cx.open_window(options, move |window, cx| {
         if let Some(title) = title {
             window.set_window_title(&title);
@@ -205,8 +184,9 @@ pub fn open_window_with_guard<V: Render + 'static>(
 pub fn spawn_and_activate<V: Render + 'static>(
     cx: &mut App,
     opening: Task<gpui::Result<WindowHandle<V>>>,
-    label: &'static str,
+    label: impl Into<SharedString>,
 ) {
+    let label = label.into();
     cx.spawn(async move |cx| match opening.await {
         Ok(_) => {
             cx.update(|cx| cx.activate(true));
@@ -219,48 +199,9 @@ pub fn spawn_and_activate<V: Render + 'static>(
     .detach();
 }
 
-/// Whether `window` is currently fullscreen.
-pub fn is_fullscreen(window: &Window) -> bool {
-    window.is_fullscreen()
-}
-
-/// Toggle fullscreen presentation for `window`.
-pub fn toggle_fullscreen(window: &mut Window) {
-    window.toggle_fullscreen();
-}
-
-/// Open a standard application window using `AppWindowSpec::standard`, setting its
-/// title and optional Linux transparent background.
-pub fn open_standard_window<V: Render + 'static>(
-    cx: &mut App,
-    app_id: &str,
-    title: impl Into<String>,
-    transparent: bool,
-    build: impl FnOnce(&mut Window, &mut gpui::Context<V>) -> V + 'static,
-) -> Result<Task<gpui::Result<WindowHandle<V>>>, SurfaceError> {
-    let spec = AppWindowSpec::standard(app_id)?
-        .title(title)
-        .transparent(transparent);
-    Ok(open_window(cx, &spec, build))
-}
-
-/// Launch a standard single-window graphical application with automatic theme
-/// inheritance, native icon assets, window activation, and quit-on-close.
-pub fn run_standard_window<V: Render + 'static>(
-    app_id: &'static str,
-    title: &'static str,
-    transparent: bool,
-    build: impl FnOnce(&mut Window, &mut gpui::Context<V>) -> V + 'static,
-) {
-    RuntimeApp::new().run(move |cx: &mut App| {
-        let opened = match open_standard_window(cx, app_id, title, transparent, build) {
-            Ok(task) => task,
-            Err(error) => {
-                eprintln!("Cannot open {title}: {error}");
-                cx.quit();
-                return;
-            }
-        };
-        spawn_and_activate(cx, opened, title);
-    });
+/// Whether the compositor left `window` to draw its own frame. The negotiated result can
+/// differ from the requested [`FrameStyle`](super::FrameStyle), so check it before
+/// drawing a drag area, window buttons or resize grips.
+pub fn is_client_decorated(window: &Window) -> bool {
+    matches!(window.window_decorations(), Decorations::Client { .. })
 }

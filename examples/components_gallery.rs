@@ -4,22 +4,20 @@
 //! Run headless verification with `cargo run --locked --example components_gallery -- --headless`.
 
 use bd_gui::{
-    AppWindowSpec, BarDatum, ButtonVariant, ColorSwatch, ControlTone, Icon, PaletteItem,
-    PresentationMode, Role, ScrollBarAxis, ScrollbarState, Shape, SortOrder, Space, SurfaceRole,
-    TabItem, TableColumn, TextField, TextRole, ThumbnailSlot, TimelineIntent, TimelineMarker,
-    TimelineView, TrackIntent, action_palette, alert_banner, apply_surface, apply_text, badge,
-    bar_chart, bar_gauge, breadcrumbs, button_variant, checkbox_row, cluster, color, color_picker,
-    confirm_dialog, data_table, empty_state, icon_button,
-    interaction::ModalScope,
-    keyboard_group, labelled_progress, level_meter, line_graph, live_metric_card,
-    media_controls::{media_island, transport_button},
-    numeric_input, pagination, precision_knob,
+    AppWindowSpec, Axis, BarDatum, ButtonVariant, ColorSwatch, Icon, ModalScope, PaletteItem,
+    PopoverPlacement, PopupMenu, PresentationMode, Role, ScrollbarState, Shape, SortOrder, Space,
+    SurfaceRole, TabItem, TableColumn, TextField, TextRole, ThumbnailSlot, TimelineIntent,
+    TimelineMarker, TimelineView, TrackIntent, action_palette, alert_banner, apply_surface,
+    apply_text, badge, bar_chart, bar_gauge, breadcrumbs, button, checkbox_row, col, color,
+    color_picker, confirm_dialog, data_table, empty_state, icon_button, keyboard_group,
+    labelled_progress, level_meter, line_graph, live_metric_card, media_island, numeric_input,
+    pagination, precision_knob,
     prelude::*,
-    radial_gauge, radio_option, range_slider, region, render_scroll_bar,
+    radial_gauge, radio_option, range_slider, region, row,
     runtime::{RuntimeApp, open_window},
-    scrubber, search_bar, segmented_control, select_button, slider, spacer, stack,
+    scrollbar, scrubber, search_bar, segmented_control, select_field, slider, spacer,
     status_indicator, switch_control, tab_strip, thumb_geometry, timeline, toggle_row, toolbar,
-    toolbar_divider, tooltip_card, track_header, tree_row,
+    toolbar_divider, tooltip_card, track_header, transport_button, tree_row,
     ui::{
         App, Context, Entity, IntoElement, Modifiers, PlatformInput, Render, ScrollDelta,
         ScrollEvent, ScrollHandle, TouchPhase, UniformListScrollHandle, Window, div, point, px,
@@ -74,6 +72,8 @@ struct ComponentsGallery {
     mode: PresentationMode,
     switch_on: bool,
     segment: usize,
+    format: usize,
+    format_menu: PopupMenu,
     search_field: Entity<TextField>,
     numeric_val: f64,
     checked: bool,
@@ -118,7 +118,7 @@ struct ComponentsGallery {
 impl ComponentsGallery {
     fn new(cx: &mut Context<Self>) -> Self {
         let search_field = cx.new(|cx| {
-            TextField::new("Search", "Filter components…", "", 128, cx).expect("search field")
+            TextField::try_new("Search", "Filter components…", "", 128, cx).expect("search field")
         });
         cx.observe(&search_field, |_, _, cx| cx.notify()).detach();
         let dense_samples: Vec<Option<f64>> = (0..50_000)
@@ -148,6 +148,8 @@ impl ComponentsGallery {
             mode: PresentationMode::Detailed,
             switch_on: true,
             segment: 0,
+            format: 0,
+            format_menu: PopupMenu::new(PopoverPlacement::BelowStart, 180., cx),
             search_field,
             numeric_val: 48.,
             checked: true,
@@ -191,29 +193,21 @@ impl ComponentsGallery {
     }
 
     fn render_actions(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        apply_surface(stack(Space::MD), SurfaceRole::Content)
+        apply_surface(col().gap(Space::MD), SurfaceRole::Content)
             .p(Space::LG)
             .rounded(Shape::lg())
             .child(apply_text(div(), TextRole::Heading).child("Actions & Toolbars"))
             .child(
                 toolbar(self.mode)
                     .bg(color(Role::Raised))
-                    .child(button_variant(
-                        "act-primary",
-                        "Primary",
-                        ButtonVariant::Primary,
-                    ))
-                    .child(button_variant(
+                    .child(button("act-primary", "Primary", ButtonVariant::Primary))
+                    .child(button(
                         "act-secondary",
                         "Secondary",
                         ButtonVariant::Secondary,
                     ))
-                    .child(button_variant("act-ghost", "Ghost", ButtonVariant::Ghost))
-                    .child(button_variant(
-                        "act-danger",
-                        "Delete",
-                        ButtonVariant::Danger,
-                    ))
+                    .child(button("act-ghost", "Ghost", ButtonVariant::Ghost))
+                    .child(button("act-danger", "Delete", ButtonVariant::Danger))
                     .child(toolbar_divider())
                     .child(icon_button("act-search", Icon::Search, "Search", false))
                     .child(icon_button(
@@ -224,7 +218,8 @@ impl ComponentsGallery {
                     )),
             )
             .child(
-                cluster(Space::LG)
+                row()
+                    .gap(Space::LG)
                     .child(switch_control(
                         "act-switch",
                         "Live preview",
@@ -258,7 +253,7 @@ impl ComponentsGallery {
             )
     }
 
-    fn render_inputs(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_inputs(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let query_non_empty = !self.search_field.read(cx).text().is_empty();
         let swatches = [
             ColorSwatch {
@@ -278,7 +273,7 @@ impl ComponentsGallery {
                 color: rgb(0x8bb8ff).into(),
             },
         ];
-        apply_surface(stack(Space::MD), SurfaceRole::Content)
+        apply_surface(col().gap(Space::MD), SurfaceRole::Content)
             .p(Space::LG)
             .rounded(Shape::lg())
             .child(apply_text(div(), TextRole::Heading).child("Inputs & Pickers"))
@@ -291,7 +286,8 @@ impl ComponentsGallery {
                 }),
             ))
             .child(
-                cluster(Space::LG)
+                row()
+                    .gap(Space::LG)
                     .child(numeric_input(
                         "inp-num",
                         "Sample rate",
@@ -304,7 +300,27 @@ impl ComponentsGallery {
                             cx.notify();
                         }),
                     ))
-                    .child(select_button("inp-select", "Format", "FLAC 24-bit"))
+                    .child(select_field(
+                        &self.format_menu,
+                        window,
+                        "inp-select",
+                        "Format",
+                        &["FLAC 24-bit".into(), "WAV 24-bit".into(), "Opus".into()],
+                        self.format,
+                        bind0(cx, |this, window, cx| {
+                            if this.format_menu.is_open() {
+                                this.format_menu.close(window, cx);
+                            } else {
+                                this.format_menu.open(Some(this.format), window, cx);
+                            }
+                            cx.notify();
+                        }),
+                        bind(cx, |this, index, window, cx| {
+                            this.format = index;
+                            this.format_menu.close(window, cx);
+                            cx.notify();
+                        }),
+                    ))
                     .child(color_picker(
                         "inp-color",
                         &swatches,
@@ -316,7 +332,8 @@ impl ComponentsGallery {
                     )),
             )
             .child(
-                cluster(Space::LG)
+                row()
+                    .gap(Space::LG)
                     .child(checkbox_row(
                         "inp-check",
                         "Normalize loudness",
@@ -407,7 +424,7 @@ impl ComponentsGallery {
                 enabled: false,
             },
         ];
-        apply_surface(stack(Space::MD), SurfaceRole::Content)
+        apply_surface(col().gap(Space::MD), SurfaceRole::Content)
             .p(Space::LG)
             .rounded(Shape::lg())
             .child(apply_text(div(), TextRole::Heading).child("Navigation"))
@@ -472,9 +489,9 @@ impl ComponentsGallery {
             vec!["Timeline".into(), "media".into(), "0.7 ms".into()],
             vec!["LineGraph".into(), "monitoring".into(), "0.5 ms".into()],
         ];
-        stack(Space::MD)
+        col().gap(Space::MD)
             .child(
-                apply_surface(stack(Space::XS), SurfaceRole::Content)
+                apply_surface(col().gap(Space::XS), SurfaceRole::Content)
                     .p(Space::MD)
                     .rounded(Shape::lg())
                     .child(apply_text(div(), TextRole::Heading).child("Tree & Table"))
@@ -612,18 +629,18 @@ impl ComponentsGallery {
                                         ),
                                     ),
                             )
-                            .child(render_scroll_bar(
-                                "dual-vbar",
-                                self.dual_scroll.clone(),
-                                ScrollBarAxis::Vertical,
+                            .child(scrollbar(
+"dual-vbar",
+&self.dual_scroll,
+                                Axis::Vertical,
                                 self.dual_vbar.clone(),
                                 cx,
                             )),
                     )
-                    .child(render_scroll_bar(
-                        "dual-hbar",
-                        self.dual_scroll.clone(),
-                        ScrollBarAxis::Horizontal,
+                    .child(scrollbar(
+"dual-hbar",
+&self.dual_scroll,
+                        Axis::Horizontal,
                         self.dual_hbar.clone(),
                         cx,
                     )),
@@ -631,12 +648,13 @@ impl ComponentsGallery {
     }
 
     fn render_feedback(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        apply_surface(stack(Space::MD), SurfaceRole::Content)
+        apply_surface(col().gap(Space::MD), SurfaceRole::Content)
             .p(Space::LG)
             .rounded(Shape::lg())
             .child(apply_text(div(), TextRole::Heading).child("Feedback & Status"))
             .child(
-                cluster(Space::SM)
+                row()
+                    .gap(Space::SM)
                     .child(status_indicator(
                         "Connected",
                         Some("12 ms".into()),
@@ -695,9 +713,11 @@ impl ComponentsGallery {
                 role: Role::Series4,
             },
         ];
-        stack(Space::MD)
+        col()
+            .gap(Space::MD)
             .child(
-                cluster(Space::MD)
+                row()
+                    .gap(Space::MD)
                     .child(live_metric_card(
                         "CPU",
                         "58",
@@ -717,7 +737,7 @@ impl ComponentsGallery {
                     .child(radial_gauge("Thermal", "62°C", 0.62, Role::Alert, 76.)),
             )
             .child(
-                apply_surface(stack(Space::SM), SurfaceRole::Content)
+                apply_surface(col().gap(Space::SM), SurfaceRole::Content)
                     .p(Space::MD)
                     .rounded(Shape::lg())
                     .child(apply_text(div(), TextRole::Heading).child("Area Graph & Bar Chart"))
@@ -753,11 +773,12 @@ impl ComponentsGallery {
                 role: Role::Success,
             },
         ];
-        apply_surface(stack(Space::MD), SurfaceRole::Content)
+        apply_surface(col().gap(Space::MD), SurfaceRole::Content)
             .p(Space::LG)
             .rounded(Shape::lg())
             .child(
-                cluster(Space::MD)
+                row()
+                    .gap(Space::MD)
                     .child(apply_text(div(), TextRole::Heading).child("Production & Media"))
                     .child(spacer())
                     .child(media_island().child(transport_button(
@@ -810,7 +831,8 @@ impl ComponentsGallery {
                 56.,
             ))
             .child(
-                cluster(Space::MD)
+                row()
+                    .gap(Space::MD)
                     .child(div().flex_1().child(track_header(
                         "media-track-0",
                         "Master Mix",
@@ -843,7 +865,8 @@ impl ComponentsGallery {
                     )),
             )
             .child(
-                stack(Space::XXS)
+                col()
+                    .gap(Space::XXS)
                     .child(virtual_thumbnail_strip(
                         "media-vthumbs",
                         "media-thumb",
@@ -856,10 +879,10 @@ impl ComponentsGallery {
                             cx.notify();
                         }),
                     ))
-                    .child(render_scroll_bar(
+                    .child(scrollbar(
                         "media-thumb-hbar",
-                        self.thumb_scroll.clone(),
-                        ScrollBarAxis::Horizontal,
+                        &self.thumb_scroll,
+                        Axis::Horizontal,
                         self.thumb_hbar.clone(),
                         cx,
                     )),
@@ -868,7 +891,7 @@ impl ComponentsGallery {
 }
 
 impl Render for ComponentsGallery {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.modal.is_open() {
             return self
                 .modal
@@ -878,7 +901,7 @@ impl Render for ComponentsGallery {
                     confirm_dialog(
                         "Write synthetic review output to the selected target?",
                         "Confirm",
-                        ControlTone::Primary,
+                        ButtonVariant::Primary,
                         bind0(cx, |this, window, cx| {
                             this.modal.close(window, cx);
                             cx.notify();
@@ -907,7 +930,7 @@ impl Render for ComponentsGallery {
 
         let body = match self.category {
             0 => self.render_actions(cx).into_any_element(),
-            1 => self.render_inputs(cx).into_any_element(),
+            1 => self.render_inputs(window, cx).into_any_element(),
             2 => self.render_navigation(cx).into_any_element(),
             3 => self.render_collections(cx).into_any_element(),
             4 => self.render_feedback(cx).into_any_element(),
@@ -921,7 +944,8 @@ impl Render for ComponentsGallery {
                 .p(Space::XL)
                 .gap(Space::MD)
                 .child(
-                    cluster(Space::SM)
+                    row()
+                        .gap(Space::SM)
                         .child(apply_text(div(), TextRole::Title).child("Components Catalogue"))
                         .child(spacer())
                         .child(segmented_control(
@@ -968,12 +992,12 @@ fn main() {
     let done = passed.clone();
 
     RuntimeApp::new()
-        .headless(headless)
-        .theme_sync(!headless)
+        .with_headless(headless)
+        .with_theme_sync(!headless)
         .run(move |cx: &mut App| {
             let spec = AppWindowSpec::standard("org.babydragon.components")
                 .expect("valid components gallery ID")
-                .title("Baby Dragon · Components Catalogue");
+                .with_title("Baby Dragon · Components Catalogue");
             let opening = open_window(cx, &spec, |_, cx| ComponentsGallery::new(cx));
             cx.spawn(async move |cx| {
                 let handle = opening.await.expect("open components gallery window");

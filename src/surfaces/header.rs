@@ -2,6 +2,7 @@
 
 use crate::{
     appearance::{Space, SurfaceRole, apply_surface},
+    runtime::is_client_decorated,
     surfaces::chrome::{drag_spacer, header_identity, header_window_buttons, titlebar_shell},
 };
 use gpui::{App, ClickEvent, Div, IntoElement, SharedString, Window, div, prelude::*, px};
@@ -108,10 +109,7 @@ impl AppHeader {
                     .child(middle),
             );
         }
-        let client_decorations = matches!(
-            window.window_decorations(),
-            gpui::Decorations::Client { .. }
-        );
+        let client_decorations = is_client_decorated(window);
         bar = bar.child(
             match self.identity {
                 Some(text) => header_identity(text, client_decorations),

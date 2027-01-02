@@ -1,53 +1,17 @@
 //! Reusable interactive controls, badges, toggles, keycaps, and cards.
 use crate::{
     appearance::{
-        BorderRole, Elevation, Shape, Space, SurfaceRole, TextRole, apply_elevation, apply_surface,
-        apply_text, border_style, canvas_bg, color,
+        BorderRole, ButtonVariant, Elevation, Shape, Space, SurfaceRole, TextRole, apply_elevation,
+        apply_surface, apply_text, border_style, canvas_bg, color,
     },
     primitives::focus::focus_ring,
 };
 use bd_theme::Role;
-use gpui::{Context, Div, Render, SharedString, Stateful, div, prelude::*, px};
-
-/// Visual prominence variant for [`button_variant`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ButtonVariant {
-    /// Highlighted primary action (accent focus fill).
-    Primary,
-    /// Subtle raised surface button.
-    Secondary,
-    /// Transparent ghost button that lifts on hover.
-    Ghost,
-    /// Destructive action button tinted with error ink.
-    Danger,
-}
-
-/// Horizontal control group with standard `8px` spacing.
-pub fn row() -> Div {
-    div().flex().items_center().gap(Space::SM)
-}
-
-/// Vertical stack with standard `8px` spacing.
-pub fn col() -> Div {
-    div().flex().flex_col().gap(Space::SM)
-}
-
-/// Labeled action surface. Hosts attach listeners and keyboard actions.
-pub fn button(id: &'static str, label: &'static str, selected: bool) -> Stateful<Div> {
-    button_variant(
-        id,
-        label,
-        if selected {
-            ButtonVariant::Primary
-        } else {
-            ButtonVariant::Ghost
-        },
-    )
-}
+use gpui::{Context, Div, ElementId, Render, SharedString, Stateful, div, prelude::*, px};
 
 /// Labeled action button with explicit [`ButtonVariant`] styling.
-pub fn button_variant(
-    id: &'static str,
+pub fn button(
+    id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     variant: ButtonVariant,
 ) -> Stateful<Div> {
@@ -90,7 +54,7 @@ pub fn button_variant(
 }
 
 /// Focus-switcher segment control for switching primary workspace representations.
-pub fn pill(id: &'static str, label: &'static str, selected: bool) -> Stateful<Div> {
+pub fn pill(id: impl Into<ElementId>, label: &'static str, selected: bool) -> Stateful<Div> {
     focus_ring(
         apply_text(div(), TextRole::Label)
             .id(id)
@@ -155,7 +119,7 @@ impl Render for Hint {
 
 /// Compact action with an accessible name, hover hint and host-supplied artwork.
 pub fn tool(
-    id: &'static str,
+    id: impl Into<ElementId>,
     hint: &'static str,
     selected: bool,
     icon: impl IntoElement,
@@ -240,7 +204,7 @@ pub fn kbd(shortcut: impl Into<SharedString>) -> Div {
 }
 
 /// Clickable list item surface with consistent selection and hover states.
-pub fn list_row(id: impl Into<gpui::ElementId>, selected: bool) -> Stateful<Div> {
+pub fn list_row(id: impl Into<ElementId>, selected: bool) -> Stateful<Div> {
     focus_ring(
         div()
             .id(id)
@@ -263,7 +227,7 @@ pub fn list_row(id: impl Into<gpui::ElementId>, selected: bool) -> Stateful<Div>
 
 /// Interactive boolean switch row with pill indicator.
 pub fn toggle_row(
-    id: &'static str,
+    id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     enabled: bool,
 ) -> Stateful<Div> {
@@ -314,8 +278,8 @@ pub fn toggle_row(
 }
 
 /// Clickable selector button displaying a label and current value with chevron.
-pub fn select_button(
-    id: &'static str,
+pub(crate) fn select_button(
+    id: impl Into<ElementId>,
     label: &'static str,
     value: impl Into<SharedString>,
 ) -> Stateful<Div> {
@@ -353,7 +317,7 @@ pub fn banner(message: impl Into<SharedString>, role: Role) -> Div {
 }
 
 /// Normalize progress, keeping non-finite measurements indeterminate at zero.
-pub fn progress_fraction(fraction: f32) -> f32 {
+pub(crate) fn progress_fraction(fraction: f32) -> f32 {
     if fraction.is_finite() {
         fraction.clamp(0., 1.)
     } else {
@@ -384,7 +348,7 @@ pub fn progress_bar(fraction: f32, role: Role) -> Div {
 /// Named progress indicator exposing its numeric value to assistive technology.
 /// The host supplies the measurement; this component does not start any work.
 pub fn labelled_progress(
-    id: &'static str,
+    id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     fraction: f32,
     role: Role,

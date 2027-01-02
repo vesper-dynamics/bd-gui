@@ -4,17 +4,16 @@
 //! Run headless verification with `cargo run --locked --example primitives_gallery -- --headless`.
 
 use bd_gui::{
-    AppWindowSpec, BorderRole, ControlTone, DragThreshold, Icon, InteractionState, LinearTrack,
-    Role, ScrollAxis, ScrollPosition, Shape, SizeClass, Space, SurfaceRole, TextRole, TrackAxis,
-    apply_state, apply_surface, apply_text, border_style, center, clipped, cluster, color, drag,
-    focus_ring, focusable_region, icon_glyph, is_escape, keyboard_group,
+    AppWindowSpec, Axis, BorderRole, ButtonVariant, DragThreshold, FocusReturn, Icon,
+    InteractionState, LinearTrack, Role, ScrollAxis, ScrollPosition, Shape, SizeClass, Space,
+    SurfaceRole, TextRole, apply_state, apply_surface, apply_text, border_style, center, clipped,
+    col, color, drag, focus_ring, focusable_region, icon_glyph, is_escape, keyboard_group,
     model::Drag,
     paint_rounded_rect, paint_rule, palette,
     prelude::*,
-    primitives::focus::FocusReturn,
-    region,
+    region, row,
     runtime::{RuntimeApp, open_window},
-    scroll_area, scroll_to_y, spacer, split_proportion, stack,
+    scroll_area, scroll_to_y, spacer, split_proportion,
     ui::{
         A11yRole, App, Bounds, Context, FocusHandle, IntoElement, KeyDownEvent, Keystroke,
         MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, PlatformInput, Render, ScrollEvent,
@@ -148,7 +147,8 @@ impl Render for PrimitivesGallery {
             .p(Space::XL)
             .gap(Space::LG)
             .child(
-                cluster(Space::MD)
+                row()
+                    .gap(Space::MD)
                     .child(icon_glyph(Icon::Apps, px(18.), color(Role::Accent)))
                     .child(apply_text(div(), TextRole::Title).child("Primitives Reference"))
                     .child(spacer())
@@ -192,7 +192,7 @@ impl Render for PrimitivesGallery {
                                             if let Some(bounds) = *this.track_bounds.borrow() {
                                                 let track = LinearTrack {
                                                     bounds,
-                                                    axis: TrackAxis::Horizontal,
+                                                    axis: Axis::Horizontal,
                                                 };
                                                 this.track_value =
                                                     track.fraction_at(event.position);
@@ -210,7 +210,7 @@ impl Render for PrimitivesGallery {
                                             {
                                                 let track = LinearTrack {
                                                     bounds,
-                                                    axis: TrackAxis::Horizontal,
+                                                    axis: Axis::Horizontal,
                                                 };
                                                 this.track_value =
                                                     track.fraction_at(event.position);
@@ -232,7 +232,8 @@ impl Render for PrimitivesGallery {
                             )))
                             .child(apply_text(div(), TextRole::Heading).child("Focus Continuity"))
                             .child(
-                                cluster(Space::SM)
+                                row()
+                                    .gap(Space::SM)
                                     .child(
                                         focusable_region(
                                             "open-transient",
@@ -283,7 +284,8 @@ impl Render for PrimitivesGallery {
                             .rounded(Shape::lg())
                             .gap(Space::MD)
                             .child(
-                                cluster(Space::SM)
+                                row()
+                                    .gap(Space::SM)
                                     .child(
                                         apply_text(div(), TextRole::Heading)
                                             .child("Scroll Anchor & Local Drag"),
@@ -292,7 +294,7 @@ impl Render for PrimitivesGallery {
                                     .child(
                                         apply_state(
                                             div(),
-                                            ControlTone::Secondary,
+                                            ButtonVariant::Secondary,
                                             InteractionState::resting(),
                                         )
                                         .id("capture-scroll")
@@ -309,7 +311,7 @@ impl Render for PrimitivesGallery {
                                     .child(
                                         apply_state(
                                             div(),
-                                            ControlTone::Secondary,
+                                            ButtonVariant::Secondary,
                                             InteractionState::resting(),
                                         )
                                         .id("restore-scroll")
@@ -325,8 +327,8 @@ impl Render for PrimitivesGallery {
                                         .child("Restore"),
                                     ),
                             )
-                            .child(stack(Space::XS).children(self.items.iter().enumerate().map(
-                                |(index, label)| {
+                            .child(col().gap(Space::XS).children(
+                                self.items.iter().enumerate().map(|(index, label)| {
                                     let row = apply_surface(div(), SurfaceRole::Raised)
                                         .id(("drag-item", index))
                                         .px(Space::MD)
@@ -347,12 +349,12 @@ impl Render for PrimitivesGallery {
                                             this.reorder_item(dragged, index, cx);
                                         }),
                                     )
-                                },
-                            )))
+                                }),
+                            ))
                             .child(
                                 scroll_area("demo-scroll", ScrollAxis::Vertical, &self.scroll)
                                     .flex_1()
-                                    .child(stack(Space::XS).children((1..=24).map(|row| {
+                                    .child(col().gap(Space::XS).children((1..=24).map(|row| {
                                         center()
                                             .justify_start()
                                             .px(Space::SM)
@@ -377,12 +379,12 @@ fn main() {
     let done = passed.clone();
 
     RuntimeApp::new()
-        .headless(headless)
-        .theme_sync(!headless)
+        .with_headless(headless)
+        .with_theme_sync(!headless)
         .run(move |cx: &mut App| {
             let spec = AppWindowSpec::standard("org.babydragon.primitives")
                 .expect("valid primitives gallery ID")
-                .title("Baby Dragon · Primitives Reference");
+                .with_title("Baby Dragon · Primitives Reference");
             let opening = open_window(cx, &spec, |_, cx| PrimitivesGallery::new(cx));
             cx.spawn(async move |cx| {
                 let handle = opening.await.expect("open primitives gallery window");

@@ -51,8 +51,8 @@ impl MotionPoint {
     }
 
     /// Whether either axis is still moving.
-    pub fn moving(&self, now: Instant) -> bool {
-        self.x.moving(now) || self.y.moving(now)
+    pub fn is_moving(&self, now: Instant) -> bool {
+        self.x.is_moving(now) || self.y.is_moving(now)
     }
 }
 
@@ -106,8 +106,8 @@ impl MotionSize {
     }
 
     /// Whether either dimension is still moving.
-    pub fn moving(&self, now: Instant) -> bool {
-        self.width.moving(now) || self.height.moving(now)
+    pub fn is_moving(&self, now: Instant) -> bool {
+        self.width.is_moving(now) || self.height.is_moving(now)
     }
 }
 
@@ -159,8 +159,8 @@ impl MotionRect {
     }
 
     /// Whether origin or size is still moving.
-    pub fn moving(&self, now: Instant) -> bool {
-        self.origin.moving(now) || self.size.moving(now)
+    pub fn is_moving(&self, now: Instant) -> bool {
+        self.origin.is_moving(now) || self.size.is_moving(now)
     }
 }
 
@@ -235,7 +235,7 @@ impl SurfaceTransform {
     pub fn sample(&self, now: Instant) -> TransformSample {
         let bounds = self.rect.bounds(now);
         let opacity = self.opacity.value(now).clamp(0., 1.);
-        let moving = self.rect.moving(now) || self.opacity.moving(now);
+        let moving = self.rect.is_moving(now) || self.opacity.is_moving(now);
         let visible = opacity > 0.005
             && f32::from(bounds.size.width) > 0.5
             && f32::from(bounds.size.height) > 0.5;

@@ -9,14 +9,14 @@ use crate::{
     components::actions_ui::PresentationMode,
     primitives::{
         drawing::{paint_rounded_rect, paint_rule},
-        layout::{cluster, spacer, stack},
+        layout::{col, row, spacer},
     },
 };
 use bd_theme::Role;
 use gpui::{Bounds, Div, PathBuilder, SharedString, canvas, div, point, prelude::*, px, size};
 
 /// Normalize `value` inside `(min, max)` to `0.0..=1.0`, safely handling NaN or degenerate ranges.
-pub fn normalize_sample(value: f64, min: f64, max: f64) -> f32 {
+fn normalize_sample(value: f64, min: f64, max: f64) -> f32 {
     if !value.is_finite() || !min.is_finite() || !max.is_finite() || max <= min {
         return 0.;
     }
@@ -25,7 +25,7 @@ pub fn normalize_sample(value: f64, min: f64, max: f64) -> f32 {
 
 /// Downsample a normalized time series to at most `max_points` using min/max
 /// bucket envelopes so peaks, troughs, and `None` gaps survive at any width.
-pub fn downsample_series(samples: &[Option<f32>], max_points: usize) -> Vec<Option<f32>> {
+fn downsample_series(samples: &[Option<f32>], max_points: usize) -> Vec<Option<f32>> {
     if samples.len() <= max_points || max_points < 2 {
         return samples.to_vec();
     }
@@ -235,7 +235,8 @@ pub fn radial_gauge(
     let fill_ink = color(role);
     let dim = size_px.max(56.);
 
-    stack(Space::XS)
+    col()
+        .gap(Space::XS)
         .items_center()
         .child(
             div()
@@ -310,10 +311,12 @@ pub fn bar_gauge(
     } else {
         0.
     };
-    stack(Space::XXS)
+    col()
+        .gap(Space::XXS)
         .w_full()
         .child(
-            cluster(Space::SM)
+            row()
+                .gap(Space::SM)
                 .child(apply_text(div(), TextRole::Meta).child(label.into()))
                 .child(spacer())
                 .child(
@@ -364,7 +367,8 @@ pub fn bar_chart(bars: &[BarDatum], height: f32) -> Div {
             } else {
                 0.
             };
-            stack(Space::XXS)
+            col()
+                .gap(Space::XXS)
                 .flex_1()
                 .items_center()
                 .child(
@@ -462,11 +466,13 @@ pub fn level_meter(
         );
 
     match label {
-        Some(text) if horizontal => cluster(Space::SM)
+        Some(text) if horizontal => row()
+            .gap(Space::SM)
             .w_full()
             .child(apply_text(div(), TextRole::Meta).w(px(40.)).child(text))
             .child(div().flex_1().child(meter)),
-        Some(text) => stack(Space::XXS)
+        Some(text) => col()
+            .gap(Space::XXS)
             .items_center()
             .child(meter)
             .child(apply_text(div(), TextRole::Meta).child(text)),
@@ -488,7 +494,7 @@ pub fn live_metric_card(
     let unit: SharedString = unit.into();
 
     if mode == PresentationMode::Compact {
-        apply_surface(cluster(Space::SM), SurfaceRole::Content)
+        apply_surface(row().gap(Space::SM), SurfaceRole::Content)
             .px(Space::MD)
             .py(Space::XS)
             .rounded(Shape::md())
@@ -501,18 +507,20 @@ pub fn live_metric_card(
             .child(spacer())
             .child(sparkline(trend, role, 64., 18.))
     } else {
-        apply_surface(stack(Space::SM), SurfaceRole::Content)
+        apply_surface(col().gap(Space::SM), SurfaceRole::Content)
             .p(Space::MD)
             .rounded(Shape::lg())
             .min_w(px(180.))
             .child(
-                cluster(Space::SM)
+                row()
+                    .gap(Space::SM)
                     .child(apply_text(div(), TextRole::Meta).child(title))
                     .child(spacer())
                     .child(sparkline(trend, role, 72., 20.)),
             )
             .child(
-                cluster(Space::XXS)
+                row()
+                    .gap(Space::XXS)
                     .items_baseline()
                     .child(
                         apply_text(div(), TextRole::Hero)

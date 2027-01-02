@@ -1,9 +1,6 @@
 //! Fullscreen and immersive surface with auto-revealing/receding contextual chrome.
 
-use crate::{
-    motion::{ContextChrome, request_frame_if_moving},
-    runtime::app::{is_fullscreen, toggle_fullscreen},
-};
+use crate::motion::{ContextChrome, MotionPolicy, request_frame_if_moving};
 use gpui::{Div, IntoElement, MouseMoveEvent, Window, div, prelude::*};
 use std::time::{Duration, Instant};
 
@@ -35,19 +32,9 @@ impl ImmersiveSurface {
     }
 
     /// Advance contextual chrome visibility and return `(opacity, moving)`.
-    pub fn sample(&mut self, now: Instant, pinned: bool, reduced: bool) -> (f32, bool) {
-        self.chrome.update(now, self.hold, pinned, reduced);
-        (self.chrome.opacity(now), self.chrome.moving(now))
-    }
-
-    /// Whether the host window is currently fullscreen.
-    pub fn is_fullscreen(window: &Window) -> bool {
-        is_fullscreen(window)
-    }
-
-    /// Toggle fullscreen on the host window while keeping underlying state intact.
-    pub fn toggle_fullscreen(window: &mut Window) {
-        toggle_fullscreen(window);
+    pub fn sample(&mut self, now: Instant, pinned: bool, policy: MotionPolicy) -> (f32, bool) {
+        self.chrome.update(now, self.hold, pinned, policy);
+        (self.chrome.opacity(now), self.chrome.is_moving(now))
     }
 
     /// Compose full-bleed `content` with auto-receding `top_chrome` and `bottom_chrome` overlays.
@@ -56,14 +43,14 @@ impl ImmersiveSurface {
         &mut self,
         window: &mut Window,
         pinned: bool,
-        reduced: bool,
+        policy: MotionPolicy,
         content: impl IntoElement,
         top_chrome: Option<impl IntoElement>,
         bottom_chrome: Option<impl IntoElement>,
         on_interact: impl Fn(&MouseMoveEvent, &mut Window, &mut gpui::App) + 'static,
     ) -> Div {
         let now = Instant::now();
-        let (opacity, moving) = self.sample(now, pinned, reduced);
+        let (opacity, moving) = self.sample(now, pinned, policy);
         request_frame_if_moving(moving, window);
         let visible = opacity > 0.01;
 
@@ -107,20 +94,20 @@ mod tests {
     fn immersive_chrome_pins_recedes_to_idle_and_reveals_again() {
         let mut surf = ImmersiveSurface::new(Duration::from_secs(2));
         let now = Instant::now();
-        let (op, _) = surf.sample(now + Duration::from_secs(3), true, false);
+        let (op, _) = surf.sample(now + Duration::from_secs(3), true, MotionPolicy::standard());
         assert_eq!(op, 1.);
 
         surf.leave();
         let t_leave = now + Duration::from_secs(3);
-        let _ = surf.sample(t_leave, false, false);
-        let (gone_op, gone_moving) = surf.sample(t_leave + LEAVE, false, false);
+        let _ = surf.sample(t_leave, false, MotionPolicy::standard());
+        let (gone_op, gone_moving) = surf.sample(t_leave + LEAVE, false, MotionPolicy::standard());
         assert_eq!(gone_op, 0.);
         assert!(!gone_moving);
 
         let t_back = t_leave + LEAVE;
         surf.interact(t_back);
-        let _ = surf.sample(t_back, false, false);
-        let (back_op, back_moving) = surf.sample(t_back + ENTER, false, false);
+        let _ = surf.sample(t_back, false, MotionPolicy::standard());
+        let (back_op, back_moving) = surf.sample(t_back + ENTER, false, MotionPolicy::standard());
         assert_eq!(back_op, 1.);
         assert!(!back_moving);
     }

@@ -101,7 +101,7 @@ fn main() {
             let opening = cx.open_window(
                 AppWindowSpec::standard("org.babydragon.headermenu.check")
                     .unwrap()
-                    .options(cx, None),
+                    .options(cx),
                 |_, cx| {
                     cx.new(|cx| Fixture {
                         menu: HeaderMenuState::default(),

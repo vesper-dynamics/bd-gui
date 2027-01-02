@@ -2,14 +2,14 @@
 
 use crate::{
     appearance::{
-        BorderRole, ControlTone, Elevation, InteractionState, Shape, Space, SurfaceRole, TextRole,
-        apply_elevation, apply_state, apply_surface, apply_text, border_style, color,
+        BorderRole, ButtonVariant, Elevation, InteractionState, Shape, Space, SurfaceRole,
+        TextRole, apply_elevation, apply_state, apply_surface, apply_text, border_style, color,
     },
     components::{actions_ui::PresentationMode, icons::Icon},
     primitives::{
         drawing::icon_glyph,
         focus::focus_ring,
-        layout::{cluster, spacer, stack},
+        layout::{col, row, spacer},
     },
 };
 use bd_theme::Role;
@@ -23,7 +23,8 @@ pub fn status_indicator(
     mode: PresentationMode,
 ) -> Div {
     let label: SharedString = label.into();
-    let base = cluster(Space::XS)
+    let base = row()
+        .gap(Space::XS)
         .px(Space::SM)
         .py(Space::XXS)
         .rounded(Shape::full())
@@ -78,7 +79,8 @@ pub fn alert_banner(
         .gap(Space::MD)
         .child(icon_glyph(icon, px(18.), color(role)))
         .child(
-            stack(Space::XXS)
+            col()
+                .gap(Space::XXS)
                 .flex_1()
                 .min_w(px(0.))
                 .child(
@@ -90,7 +92,7 @@ pub fn alert_banner(
         )
         .when_some(action_label.zip(on_action), |d, (label, cb)| {
             d.child(focus_ring(
-                apply_state(div(), ControlTone::Secondary, InteractionState::resting())
+                apply_state(div(), ButtonVariant::Secondary, InteractionState::resting())
                     .id("alert-action")
                     .tab_index(0)
                     .px(Space::MD)
@@ -106,20 +108,22 @@ pub fn alert_banner(
 pub fn confirm_dialog(
     message: impl Into<SharedString>,
     confirm_label: impl Into<SharedString>,
-    confirm_tone: ControlTone,
+    confirm_tone: ButtonVariant,
     on_cancel: impl Fn(&mut Window, &mut App) + 'static,
     on_confirm: impl Fn(&mut Window, &mut App) + 'static,
 ) -> Div {
-    stack(Space::LG)
+    col()
+        .gap(Space::LG)
         .child(apply_text(div(), TextRole::Body).child(message.into()))
         .child(
-            cluster(Space::SM)
+            row()
+                .gap(Space::SM)
                 .pt(Space::SM)
                 .border_t_1()
                 .border_color(border_style(BorderRole::Hairline).color)
                 .child(spacer())
                 .child(focus_ring(
-                    apply_state(div(), ControlTone::Ghost, InteractionState::resting())
+                    apply_state(div(), ButtonVariant::Ghost, InteractionState::resting())
                         .id("dialog-cancel")
                         .tab_index(0)
                         .px(Space::MD)

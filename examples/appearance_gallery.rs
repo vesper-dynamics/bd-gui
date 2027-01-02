@@ -4,7 +4,7 @@
 //! Run headless dark/light verification with `cargo run --locked --example appearance_gallery -- --headless`.
 
 use bd_gui::{
-    AppWindowSpec, BorderRole, ControlTone, Density, DesktopTheme, Elevation, InteractionState,
+    AppWindowSpec, BorderRole, ButtonVariant, Density, DesktopTheme, Elevation, InteractionState,
     Role, Shape, Space, SurfaceRole, TextRole, active_density, active_theme, apply_elevation,
     apply_state, apply_surface, apply_text, border_style, color, contrast_ratio,
     control_state_style, palette,
@@ -67,7 +67,7 @@ impl AppearanceGallery {
                         } else {
                             InteractionState::resting()
                         };
-                        apply_state(div(), ControlTone::Ghost, state)
+                        apply_state(div(), ButtonVariant::Ghost, state)
                             .id(theme.id())
                             .px(Space::control_x())
                             .py(Space::control_y())
@@ -79,7 +79,7 @@ impl AppearanceGallery {
                             }))
                     }))
                     .child(
-                        apply_state(div(), ControlTone::Secondary, InteractionState::resting())
+                        apply_state(div(), ButtonVariant::Secondary, InteractionState::resting())
                             .id("cycle-theme")
                             .px(Space::control_x())
                             .py(Space::control_y())
@@ -91,7 +91,7 @@ impl AppearanceGallery {
                             })),
                     )
                     .child(
-                        apply_state(div(), ControlTone::Secondary, InteractionState::resting())
+                        apply_state(div(), ButtonVariant::Secondary, InteractionState::resting())
                             .id("toggle-density")
                             .px(Space::control_x())
                             .py(Space::control_y())
@@ -289,7 +289,7 @@ impl AppearanceGallery {
                                     } else {
                                         InteractionState::resting()
                                     };
-                                    apply_state(div(), ControlTone::Ghost, state)
+                                    apply_state(div(), ButtonVariant::Ghost, state)
                                         .id(("demo-chip", idx))
                                         .px(Space::control_x())
                                         .py(Space::control_y())
@@ -303,7 +303,7 @@ impl AppearanceGallery {
                         ),
                     ),
             )
-            .children(ControlTone::ALL.into_iter().map(|tone| {
+            .children(ButtonVariant::ALL.into_iter().map(|tone| {
                 div()
                     .flex()
                     .items_center()
@@ -361,7 +361,7 @@ fn verify_active_theme_contrast() {
             "{theme:?} {role:?} failed text contrast"
         );
     }
-    for tone in ControlTone::ALL {
+    for tone in ButtonVariant::ALL {
         for state in [
             InteractionState::resting(),
             InteractionState::hover(),
@@ -385,12 +385,12 @@ fn main() {
     let done = passed.clone();
 
     RuntimeApp::new()
-        .headless(headless)
-        .theme_sync(!headless)
+        .with_headless(headless)
+        .with_theme_sync(!headless)
         .run(move |cx: &mut App| {
             let spec = AppWindowSpec::standard("org.babydragon.appearance")
                 .expect("valid appearance gallery ID")
-                .title("Baby Dragon · Appearance Reference");
+                .with_title("Baby Dragon · Appearance Reference");
             let opening = open_window(cx, &spec, |_, _| AppearanceGallery::new());
             cx.spawn(async move |cx| {
                 let handle = opening.await.expect("open appearance gallery window");

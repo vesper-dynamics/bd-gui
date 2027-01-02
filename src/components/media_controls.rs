@@ -1,6 +1,8 @@
 //! Shared content-first media chrome. No playback logic or file access.
 use crate::{Icon, Role, color, row};
-use gpui::{App, ClickEvent, Context, Div, Render, Stateful, Window, div, prelude::*, px};
+use gpui::{
+    App, ClickEvent, Context, Div, ElementId, Render, Stateful, Window, div, prelude::*, px,
+};
 
 /// A small solid floating capsule for related media controls.
 pub fn media_island() -> Div {
@@ -34,7 +36,7 @@ impl Render for MediaHint {
 /// A familiar icon with visible focus, disabled semantics, and an explicit action.
 /// The primary transport receives a larger accent-filled circular target.
 pub fn transport_button(
-    id: &'static str,
+    id: impl Into<ElementId>,
     icon: Icon,
     label: &'static str,
     primary: bool,

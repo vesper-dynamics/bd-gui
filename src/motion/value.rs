@@ -149,7 +149,7 @@ impl MotionValue {
         if target == self.target {
             return;
         }
-        let moving = self.moving(now);
+        let moving = self.is_moving(now);
         let (from, velocity) = self.sample(now);
         self.from = from;
         self.target = target;
@@ -172,12 +172,12 @@ impl MotionValue {
     }
 
     /// Whether a future frame is needed.
-    pub fn moving(&self, now: Instant) -> bool {
+    pub fn is_moving(&self, now: Instant) -> bool {
         !self.duration.is_zero() && now.saturating_duration_since(self.started) < self.duration
     }
 
     fn sample(&self, now: Instant) -> (f32, f32) {
-        if !self.moving(now) {
+        if !self.is_moving(now) {
             return (self.target, 0.);
         }
         let seconds = self.duration.as_secs_f32();
@@ -228,8 +228,8 @@ impl FeedbackMotion {
     }
 
     /// Whether another frame is needed.
-    pub fn moving(&self, now: Instant) -> bool {
-        self.emphasis.moving(now)
+    pub fn is_moving(&self, now: Instant) -> bool {
+        self.emphasis.is_moving(now)
     }
 }
 
@@ -248,7 +248,7 @@ mod tests {
         v.retarget(100., LEAVE, mid);
         assert_eq!(v.value(mid), seen);
         assert_eq!(v.value(mid + LEAVE), 100.);
-        assert!(!v.moving(mid + LEAVE));
+        assert!(!v.is_moving(mid + LEAVE));
         v.retarget(200., Duration::ZERO, mid + LEAVE);
         assert_eq!(v.value(mid + LEAVE), 200.);
     }
@@ -260,7 +260,7 @@ mod tests {
         v.retarget(1., ENTER, t);
         v.retarget(1., ENTER, t + Duration::from_millis(50));
         assert_eq!(v.value(t + ENTER), 1.);
-        assert!(!v.moving(t + ENTER));
+        assert!(!v.is_moving(t + ENTER));
     }
 
     #[test]
@@ -279,6 +279,6 @@ mod tests {
         let mut fb = FeedbackMotion::new(0., t);
         fb.set(1., MotionPolicy::immediate(), t);
         assert_eq!(fb.value(t), 1.);
-        assert!(!fb.moving(t));
+        assert!(!fb.is_moving(t));
     }
 }

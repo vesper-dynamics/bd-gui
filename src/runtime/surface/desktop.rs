@@ -53,7 +53,7 @@ impl LayerMargins {
     };
 
     /// Validate non-negative finite margins (0..=32768 logical pixels).
-    pub fn new(top: f32, right: f32, bottom: f32, left: f32) -> Result<Self, SurfaceError> {
+    pub fn try_new(top: f32, right: f32, bottom: f32, left: f32) -> Result<Self, SurfaceError> {
         if [top, right, bottom, left]
             .into_iter()
             .all(|v| v.is_finite() && (0.0..=32_768.0).contains(&v))
@@ -153,7 +153,7 @@ fn non_negative(value: f32) -> bool {
 
 impl DesktopSurface {
     /// Construct a validated request. No windows or system settings are changed.
-    pub fn new(namespace: impl Into<String>, role: DesktopRole) -> Result<Self, SurfaceError> {
+    pub fn try_new(namespace: impl Into<String>, role: DesktopRole) -> Result<Self, SurfaceError> {
         let namespace = namespace.into();
         validate_identifier(&namespace)?;
         match role {
@@ -187,19 +187,19 @@ impl DesktopSurface {
     }
 
     /// Request a transparent layer background (for rounded or floating chrome).
-    pub const fn transparent(mut self, transparent: bool) -> Self {
+    pub const fn with_transparent(mut self, transparent: bool) -> Self {
         self.transparent = transparent;
         self
     }
 
     /// Apply explicit logical pixel margins to the layer surface.
-    pub const fn margins(mut self, margins: LayerMargins) -> Self {
+    pub const fn with_margins(mut self, margins: LayerMargins) -> Self {
         self.margins = Some(margins);
         self
     }
 
     /// Override the reserved exclusive zone in logical pixels (must be finite and >= -1).
-    pub fn exclusive_zone(mut self, zone: f32) -> Result<Self, SurfaceError> {
+    pub fn with_exclusive_zone(mut self, zone: f32) -> Result<Self, SurfaceError> {
         if zone.is_finite() && (-1.0..=32_768.0).contains(&zone) {
             self.exclusive_zone = Some(zone);
             Ok(self)
@@ -209,7 +209,7 @@ impl DesktopSurface {
     }
 
     /// Override the keyboard interactivity policy for this layer surface.
-    pub const fn keyboard(mut self, keyboard: LayerKeyboard) -> Self {
+    pub const fn with_keyboard(mut self, keyboard: LayerKeyboard) -> Self {
         self.keyboard = Some(keyboard);
         self
     }
@@ -478,7 +478,7 @@ mod tests {
             ),
         ] {
             for reserve_space in [true, false] {
-                let options = DesktopSurface::new(
+                let options = DesktopSurface::try_new(
                     "test-panel",
                     DesktopRole::Panel {
                         edge,
@@ -521,18 +521,18 @@ mod tests {
             (
                 DesktopRole::Notification {
                     corner: Corner::TopRight,
-                    size: LogicalSize::new(300., 100.).unwrap(),
+                    size: LogicalSize::try_new(300., 100.).unwrap(),
                 },
                 Layer::Overlay,
                 KeyboardInteractivity::None,
             ),
             (
-                DesktopRole::Launcher(LogicalSize::new(480., 320.).unwrap()),
+                DesktopRole::Launcher(LogicalSize::try_new(480., 320.).unwrap()),
                 Layer::Overlay,
                 KeyboardInteractivity::OnDemand,
             ),
         ] {
-            let options = DesktopSurface::new("test", role)
+            let options = DesktopSurface::try_new("test", role)
                 .unwrap()
                 .options(None)
                 .unwrap();
@@ -553,18 +553,18 @@ mod tests {
             WindowKind,
             layer_shell::{Anchor, KeyboardInteractivity, Layer},
         };
-        let dock = DesktopSurface::new(
+        let dock = DesktopSurface::try_new(
             "org.babydragon.dock",
             DesktopRole::Dock {
                 edge: Edge::Bottom,
-                size: LogicalSize::new(640., 46.).unwrap(),
+                size: LogicalSize::try_new(640., 46.).unwrap(),
                 reserve_space: true,
             },
         )
         .unwrap()
-        .transparent(true)
-        .margins(LayerMargins::new(0., 12., 8., 12.).unwrap())
-        .exclusive_zone(54.)
+        .with_transparent(true)
+        .with_margins(LayerMargins::try_new(0., 12., 8., 12.).unwrap())
+        .with_exclusive_zone(54.)
         .unwrap()
         .options(None)
         .unwrap();
@@ -580,17 +580,17 @@ mod tests {
         assert_eq!(layer.exclusive_zone, Some(px(54.)));
         assert_eq!(layer.margin, Some((px(0.), px(12.), px(8.), px(12.))));
 
-        let detached = DesktopSurface::new(
+        let detached = DesktopSurface::try_new(
             "org.babydragon.popover",
             DesktopRole::Detached {
                 edge: Edge::Bottom,
                 offset: 120.,
                 margin: 48.,
-                size: LogicalSize::new(420., 300.).unwrap(),
+                size: LogicalSize::try_new(420., 300.).unwrap(),
             },
         )
         .unwrap()
-        .keyboard(LayerKeyboard::Exclusive)
+        .with_keyboard(LayerKeyboard::Exclusive)
         .options(None)
         .unwrap();
         assert_eq!(
@@ -608,12 +608,12 @@ mod tests {
             KeyboardInteractivity::Exclusive
         );
 
-        let osd = DesktopSurface::new(
+        let osd = DesktopSurface::try_new(
             "org.babydragon.osd",
             DesktopRole::EdgeOverlay {
                 edge: Edge::Bottom,
                 margin: 64.,
-                size: LogicalSize::new(300., 120.).unwrap(),
+                size: LogicalSize::try_new(300., 120.).unwrap(),
             },
         )
         .unwrap()

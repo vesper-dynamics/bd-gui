@@ -32,7 +32,7 @@ struct FieldGeometry {
 
 impl TextField {
     /// Create a labelled field with explicit byte capacity and initial text.
-    pub fn new(
+    pub fn try_new(
         label: impl Into<SharedString>,
         placeholder: impl Into<SharedString>,
         initial: impl Into<String>,
@@ -40,7 +40,7 @@ impl TextField {
         cx: &mut Context<Self>,
     ) -> Result<Self, TextError> {
         Ok(Self {
-            buffer: TextBuffer::new(initial, max_bytes)?,
+            buffer: TextBuffer::try_new(initial, max_bytes)?,
             label: label.into(),
             placeholder: placeholder.into(),
             focus: cx.focus_handle().tab_stop(true).tab_index(0),

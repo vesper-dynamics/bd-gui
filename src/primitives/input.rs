@@ -1,12 +1,9 @@
 //! Pointer, keyboard, wheel, touch, and direct-manipulation input primitives.
 
 use super::focus::FocusDirection;
-use gpui::{Bounds, KeyDownEvent, Pixels, Point, ScrollDelta, px};
+use gpui::{Axis, Bounds, KeyDownEvent, Pixels, Point, ScrollDelta};
 
-pub use gpui::{
-    ClickEvent, ClipboardItem, CursorStyle, KeyUpEvent, Keystroke, Modifiers, MouseButton,
-    MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, PlatformInput, ScrollEvent,
-};
+use gpui::Modifiers;
 
 /// Logical pixel distance a pointer must travel before a press becomes a deliberate drag.
 pub const DRAG_THRESHOLD_PX: f32 = 6.0;
@@ -91,35 +88,25 @@ impl DragThreshold {
     }
 }
 
-/// Axis for a direct-manipulation linear track (slider, scrubber, or splitter).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TrackAxis {
-    /// Left (`0.0`) to right (`1.0`).
-    Horizontal,
-    /// Bottom (`0.0`) to top (`1.0`) or top-to-bottom depending on caller mapping;
-    /// `fraction_at` maps top (`0.0`) to bottom (`1.0`).
-    Vertical,
-}
-
 /// Stateless coordinate mapper for direct-manipulation linear tracks.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LinearTrack {
     /// Logical bounds of the interactive track.
     pub bounds: Bounds<Pixels>,
-    /// Orientation of the track.
-    pub axis: TrackAxis,
+    /// Orientation of the track: left (`0.0`) to right, or top (`0.0`) to bottom.
+    pub axis: Axis,
 }
 
 impl LinearTrack {
     /// Map a pointer position to a clamped normalized fraction in `0.0..=1.0`.
     pub fn fraction_at(self, position: Point<Pixels>) -> f32 {
         let (pos, start, extent) = match self.axis {
-            TrackAxis::Horizontal => (
+            Axis::Horizontal => (
                 f32::from(position.x),
                 f32::from(self.bounds.origin.x),
                 f32::from(self.bounds.size.width),
             ),
-            TrackAxis::Vertical => (
+            Axis::Vertical => (
                 f32::from(position.y),
                 f32::from(self.bounds.origin.y),
                 f32::from(self.bounds.size.height),
@@ -151,15 +138,10 @@ pub fn wheel_step(delta: ScrollDelta, line_height: Pixels) -> f32 {
     }
 }
 
-/// Convenience constructor for a zero-origin logical point.
-pub fn zero_point() -> Point<Pixels> {
-    Point::new(px(0.), px(0.))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::{point, size};
+    use gpui::{point, px, size};
 
     #[test]
     fn drag_threshold_distinguishes_tap_from_drag() {
@@ -177,7 +159,7 @@ mod tests {
                 origin: point(px(100.), px(20.)),
                 size: size(px(200.), px(24.)),
             },
-            axis: TrackAxis::Horizontal,
+            axis: Axis::Horizontal,
         };
         assert_eq!(track.fraction_at(point(px(50.), px(30.))), 0.);
         assert!((track.fraction_at(point(px(200.), px(30.))) - 0.5).abs() < 0.001);

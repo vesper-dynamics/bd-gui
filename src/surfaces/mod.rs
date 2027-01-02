@@ -1,18 +1,18 @@
 //! Window chrome, unified headers, continuous work surfaces, contextual islands,
 //! anchored popovers and menus, edge sheets, overlays, and immersive presentations.
 
-pub mod chrome;
-pub mod header;
-pub mod immersive;
-pub mod island;
-pub mod menu;
-pub mod overlay;
-pub mod popover;
+pub(crate) mod chrome;
+pub(crate) mod header;
+pub(crate) mod immersive;
+pub(crate) mod island;
+pub(crate) mod menu;
+pub(crate) mod overlay;
+pub(crate) mod popover;
 pub mod presence;
 mod resize;
-pub mod sheet;
-pub mod work_surface;
-pub mod workspace;
+pub(crate) mod sheet;
+pub(crate) mod work_surface;
+pub(crate) mod workspace;
 
 pub use chrome::{
     HEADER_HEIGHT, HeaderMenuState, SIDEBAR_RAIL_WIDTH, activity_rail, divider_h, divider_v,
@@ -29,6 +29,4 @@ pub use overlay::{modal_backdrop, modal_card};
 pub use popover::{AnchoredPopover, PopoverPlacement};
 pub use sheet::{SheetEdge, SideSheet};
 pub use work_surface::{SurfaceSide, WorkSurface};
-pub use workspace::{
-    SplitAxis, SplitWorkspace, WorkspaceContent, WorkspaceIntent, WorkspaceResize,
-};
+pub use workspace::{SplitWorkspace, WorkspaceContent, WorkspaceIntent, WorkspaceResize};

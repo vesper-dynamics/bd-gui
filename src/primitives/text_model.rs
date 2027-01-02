@@ -15,6 +15,17 @@ pub enum TextError {
     CompositionConflict,
 }
 
+impl std::fmt::Display for TextError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Multiline => "text must be a single line",
+            Self::TooLong => "text exceeds the field's limit",
+            Self::CompositionConflict => "text conflicts with an active composition",
+        })
+    }
+}
+impl std::error::Error for TextError {}
+
 /// A bounded text field. The host owns persistence and any submitted action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextBuffer {
@@ -41,7 +52,7 @@ fn allowed(text: &str) -> bool {
 
 impl TextBuffer {
     /// Create a single-line field with an explicit maximum UTF-8 byte count.
-    pub fn new(text: impl Into<String>, limit: usize) -> Result<Self, TextError> {
+    pub fn try_new(text: impl Into<String>, limit: usize) -> Result<Self, TextError> {
         let text = text.into();
         if !allowed(&text) {
             return Err(TextError::Multiline);
@@ -61,7 +72,7 @@ impl TextBuffer {
 
     /// Replace the whole field programmatically, with the same validation as user input.
     pub fn set_text(&mut self, text: impl Into<String>) -> Result<(), TextError> {
-        *self = Self::new(text, self.limit)?;
+        *self = Self::try_new(text, self.limit)?;
         Ok(())
     }
 
@@ -318,19 +329,19 @@ mod tests {
     use super::*;
     #[test]
     fn graphemes_and_utf16_boundaries_are_safe() {
-        let mut field = TextBuffer::new("a👩‍💻e\u{301}", 64).unwrap();
+        let mut field = TextBuffer::try_new("a👩‍💻e\u{301}", 64).unwrap();
         field.delete(false);
         assert_eq!(field.committed(), "a👩‍💻");
         field.delete(false);
         assert_eq!(field.committed(), "a");
-        let field = TextBuffer::new("a😀b", 64).unwrap();
+        let field = TextBuffer::try_new("a😀b", 64).unwrap();
         assert_eq!(field.from_utf16(2..2), 5..5);
         assert_eq!(field.from_utf16(1..2), 1..5);
     }
 
     #[test]
     fn composition_stays_temporary_and_cancel_restores_selection() {
-        let mut field = TextBuffer::new("abc", 32).unwrap();
+        let mut field = TextBuffer::try_new("abc", 32).unwrap();
         field.select(1, 2);
         field.mark(None, "か", None).unwrap();
         assert_eq!(field.display(), "aかc");
@@ -347,7 +358,7 @@ mod tests {
 
     #[test]
     fn preedit_replacement_is_explicit_and_empty_mark_cancels() {
-        let mut field = TextBuffer::new("abc", 32).unwrap();
+        let mut field = TextBuffer::try_new("abc", 32).unwrap();
         field.select(1, 2);
         field.mark(None, "😀", Some(1..1)).unwrap();
         assert_eq!(field.marked(), Some(1..5));
@@ -367,7 +378,7 @@ mod tests {
 
     #[test]
     fn rejects_overflow_and_multiline_without_mutation() {
-        let mut field = TextBuffer::new("a", 4).unwrap();
+        let mut field = TextBuffer::try_new("a", 4).unwrap();
         let original = field.clone();
         assert_eq!(field.replace(None, "\n"), Err(TextError::Multiline));
         assert_eq!(field.replace(None, "😀"), Err(TextError::TooLong));

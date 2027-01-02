@@ -2,7 +2,7 @@
 
 ## True now
 
-- The suite's only graphical gateway: `runtime`, `primitives`, `components`, `surfaces`, `motion` and `appearance`. Flat root exports and compatibility aliases keep existing consumers working. [README.md](README.md) lists what each area contains; [docs/foundation.md](docs/foundation.md) holds the contracts.
+- The suite's only graphical gateway: `runtime`, `primitives`, `components`, `surfaces`, `motion` and `appearance`. Every item is exported from its area and the crate root; there are no aliases. 0.6.0 consolidated the public names ([CHANGELOG.md](CHANGELOG.md)) and every app uses them. [README.md](README.md) lists what each area contains; [docs/foundation.md](docs/foundation.md) holds the contracts.
 - Every open app follows the saved palette and font scale through `start_theme_sync`; Dragon is the default.
 - Headers put app actions first, then context, then a few contextual actions before the window buttons. Context shrinks or scrolls; the rest keeps its place. `attached_header_menu` opens its dropdown beneath the active group.
 - `AnchoredPopover`, `PopupMenu` (context menus) and `select_field` attach to their trigger or the pointer, stay inside the window, and let an outside click reach its target.

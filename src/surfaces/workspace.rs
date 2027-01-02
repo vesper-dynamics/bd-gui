@@ -13,8 +13,8 @@ use crate::{
     surfaces::{chrome::SIDEBAR_RAIL_WIDTH, resize::ResizeHandle},
 };
 use gpui::{
-    AnyElement, App, Bounds, Div, IntoElement, Pixels, Stateful, Window, canvas, div, prelude::*,
-    px,
+    AnyElement, App, Axis, Bounds, Div, IntoElement, Pixels, Stateful, Window, canvas, div,
+    prelude::*, px,
 };
 use std::{cell::Cell, rc::Rc, time::Instant};
 
@@ -22,16 +22,6 @@ use std::{cell::Cell, rc::Rc, time::Instant};
 const MIN_REGION_WIDTH: f32 = 160.;
 /// Keyboard resize step, in logical pixels.
 const KEY_STEP: f32 = 16.;
-
-/// Axis along which a [`SplitWorkspace`] divides its primary sheet when split view is active.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SplitAxis {
-    /// Side-by-side primary and secondary panes.
-    #[default]
-    Horizontal,
-    /// Top-and-bottom primary and secondary panes.
-    Vertical,
-}
 
 /// Desired arrangement state supplied by the host on each render.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -113,7 +103,7 @@ pub struct SplitWorkspace {
     leading_expanded: f32,
     trailing_expanded: f32,
     minimum_content: f32,
-    split_axis: SplitAxis,
+    split_axis: Axis,
     leading_width: MotionValue,
     trailing_width: MotionValue,
     split_fraction: MotionValue,
@@ -132,7 +122,7 @@ impl SplitWorkspace {
             leading_expanded: leading_expanded.max(SIDEBAR_RAIL_WIDTH),
             trailing_expanded: trailing_expanded.max(SIDEBAR_RAIL_WIDTH),
             minimum_content: minimum_content.max(180.),
-            split_axis: SplitAxis::Horizontal,
+            split_axis: Axis::Horizontal,
             leading_width: MotionValue::new(SIDEBAR_RAIL_WIDTH, now),
             trailing_width: MotionValue::new(SIDEBAR_RAIL_WIDTH, now),
             split_fraction: MotionValue::new(0., now),
@@ -144,7 +134,7 @@ impl SplitWorkspace {
     }
 
     /// Choose horizontal (side-by-side) or vertical (stacked) split orientation.
-    pub fn with_split_axis(mut self, axis: SplitAxis) -> Self {
+    pub fn with_split_axis(mut self, axis: Axis) -> Self {
         self.split_axis = axis;
         self
     }
@@ -206,10 +196,10 @@ impl SplitWorkspace {
     }
 
     /// Whether any workspace region is currently animating.
-    pub fn moving(&self, now: Instant) -> bool {
-        self.leading_width.moving(now)
-            || self.trailing_width.moving(now)
-            || self.split_fraction.moving(now)
+    pub fn is_moving(&self, now: Instant) -> bool {
+        self.leading_width.is_moving(now)
+            || self.trailing_width.is_moving(now)
+            || self.split_fraction.is_moving(now)
     }
 
     /// Set which side regions exist. An absent region leaves no empty rail.
@@ -277,7 +267,7 @@ impl SplitWorkspace {
             f32::from(window.viewport_size().width)
         };
         let (lw, rw, split) = self.sample(intent, available, policy, now);
-        request_frame_if_moving(self.moving(now), window);
+        request_frame_if_moving(self.is_moving(now), window);
 
         let leading = content
             .leading
@@ -368,7 +358,7 @@ impl SplitWorkspace {
         ResizeHandle::new(
             id,
             label,
-            SplitAxis::Horizontal,
+            Axis::Horizontal,
             width,
             KEY_STEP * toward,
             move |position| {
@@ -422,8 +412,8 @@ impl SplitWorkspace {
                 move |position| {
                     let b = measured.get();
                     match axis {
-                        SplitAxis::Horizontal => (position.x - b.left()) / b.size.width.max(px(1.)),
-                        SplitAxis::Vertical => (position.y - b.top()) / b.size.height.max(px(1.)),
+                        Axis::Horizontal => (position.x - b.left()) / b.size.width.max(px(1.)),
+                        Axis::Vertical => (position.y - b.top()) / b.size.height.max(px(1.)),
                     }
                 },
                 move |ratio, window, cx| {
@@ -433,7 +423,7 @@ impl SplitWorkspace {
         });
         let hairline = border_style(BorderRole::Hairline).color;
         match axis {
-            SplitAxis::Horizontal => {
+            Axis::Horizontal => {
                 let (first, second) = split_proportion(width, 140., 120., 1. - split);
                 sheet
                     .child(pane().w(px(first)).h_full().child(primary))
@@ -448,7 +438,7 @@ impl SplitWorkspace {
                             .child(pane().flex_1().h_full().child(secondary)),
                     )
             }
-            SplitAxis::Vertical => {
+            Axis::Vertical => {
                 let height = f32::from(self.sheet.get().size.height).max(1.);
                 let (first, second) = split_proportion(height, 140., 120., 1. - split);
                 sheet
@@ -528,7 +518,7 @@ mod tests {
 
         let settled = ws.sample(closed, 1200., MotionPolicy::standard(), mid + MORPH);
         assert_eq!(settled, (SIDEBAR_RAIL_WIDTH, SIDEBAR_RAIL_WIDTH, 0.));
-        assert!(!ws.moving(mid + MORPH));
+        assert!(!ws.is_moving(mid + MORPH));
 
         // Narrow window protects minimum_content (360px).
         let (ln, rn, _) = ws.sample(open_all, 600., MotionPolicy::immediate(), mid + MORPH);
@@ -555,7 +545,7 @@ mod tests {
         ws.apply_resize(WorkspaceResize::Leading(420.), &mut intent, t);
         let (l, _, _) = ws.sample(intent, 1200., MotionPolicy::standard(), t);
         assert_eq!(l, 420.);
-        assert!(!ws.moving(t));
+        assert!(!ws.is_moving(t));
 
         // Neither a useful region nor the primary sheet's minimum is given away.
         ws.apply_resize(WorkspaceResize::Leading(2000.), &mut intent, t);
@@ -569,7 +559,7 @@ mod tests {
             MIN_REGION_WIDTH
         );
         ws.apply_resize(WorkspaceResize::Leading(f32::NAN), &mut intent, t);
-        assert!(!ws.moving(t));
+        assert!(!ws.is_moving(t));
 
         intent.split_open = true;
         ws.apply_resize(WorkspaceResize::Split(0.95), &mut intent, t);

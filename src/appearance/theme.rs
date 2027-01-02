@@ -3,10 +3,6 @@ use bd_theme::{Ink, Role, Theme, settings::FontScale};
 use gpui::{Hsla, Pixels, Rgba, rgb};
 use std::sync::atomic::{AtomicU8, AtomicU16, Ordering};
 
-pub use super::layout::{Density, active_density, set_density};
-pub use super::shape::Shape;
-pub use super::typography::TypeScale;
-
 static ACTIVE_THEME: AtomicU8 = AtomicU8::new(0);
 static ACTIVE_FONT_SCALE: AtomicU16 = AtomicU16::new(100);
 

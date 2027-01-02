@@ -68,7 +68,7 @@ fn main() {
     bd_gui::application().run(move |cx: &mut App| {
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         let options = if layer {
-            DesktopSurface::new(
+            DesktopSurface::try_new(
                 "org.babydragon.panel.preview",
                 DesktopRole::Panel {
                     edge: Edge::Top,
@@ -81,13 +81,13 @@ fn main() {
         } else {
             AppWindowSpec::standard("org.babydragon.desktop.preview")
                 .expect("valid ID")
-                .options(cx, None)
+                .options(cx)
         };
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title("Baby Dragon desktop preview");
             cx.new(|cx| {
                 let query = cx.new(|cx| {
-                    TextField::new(
+                    TextField::try_new(
                         "Launcher search",
                         "Filter synthetic applications…",
                         "",

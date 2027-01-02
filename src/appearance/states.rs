@@ -11,7 +11,7 @@ use gpui::{Div, Hsla, Pixels, Styled, px};
 
 /// Semantic visual prominence for interactive controls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ControlTone {
+pub enum ButtonVariant {
     /// Emphasized primary action (accent/focus treatment).
     Primary,
     /// Subtle raised surface control.
@@ -22,7 +22,7 @@ pub enum ControlTone {
     Danger,
 }
 
-impl ControlTone {
+impl ButtonVariant {
     /// All standard control tones in reference order.
     pub const ALL: [Self; 4] = [Self::Primary, Self::Secondary, Self::Ghost, Self::Danger];
 
@@ -120,7 +120,7 @@ impl InteractionState {
     }
 }
 
-/// Resolved visual tokens for one `(ControlTone, InteractionState)` pair.
+/// Resolved visual tokens for one `(ButtonVariant, InteractionState)` pair.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StateStyle {
     /// Control background color.
@@ -138,7 +138,7 @@ pub struct StateStyle {
 /// Resolve [`StateStyle`] for `(tone, state)` in a specific [`DesktopTheme`].
 pub fn control_state_style_for(
     theme: DesktopTheme,
-    tone: ControlTone,
+    tone: ButtonVariant,
     state: InteractionState,
 ) -> StateStyle {
     let p = theme.palette();
@@ -149,11 +149,11 @@ pub fn control_state_style_for(
 
     if state.base == ControlState::Disabled {
         let bg = match tone {
-            ControlTone::Ghost => transparent,
+            ButtonVariant::Ghost => transparent,
             _ => p.panel,
         };
         let border = match tone {
-            ControlTone::Ghost => transparent,
+            ButtonVariant::Ghost => transparent,
             _ => hairline,
         };
         return StateStyle {
@@ -166,25 +166,27 @@ pub fn control_state_style_for(
     }
 
     let (bg, fg, border) = match (tone, state.base) {
-        (ControlTone::Primary, ControlState::Resting) => (p.focus, p.accent, emphasis),
-        (ControlTone::Primary, ControlState::Hover) => (p.hover, p.body, emphasis),
-        (ControlTone::Primary, ControlState::Pressed) => (p.pressed, p.body, p.accent),
-        (ControlTone::Primary, ControlState::Selected) => (p.focus, p.body, p.accent),
+        (ButtonVariant::Primary, ControlState::Resting) => (p.focus, p.accent, emphasis),
+        (ButtonVariant::Primary, ControlState::Hover) => (p.hover, p.body, emphasis),
+        (ButtonVariant::Primary, ControlState::Pressed) => (p.pressed, p.body, p.accent),
+        (ButtonVariant::Primary, ControlState::Selected) => (p.focus, p.body, p.accent),
 
-        (ControlTone::Secondary, ControlState::Resting) => (p.raised, p.body, hairline),
-        (ControlTone::Secondary, ControlState::Hover) => (p.hover, p.body, hairline),
-        (ControlTone::Secondary, ControlState::Pressed) => (p.pressed, p.body, p.border),
-        (ControlTone::Secondary, ControlState::Selected) => (p.focus, p.body, emphasis),
+        (ButtonVariant::Secondary, ControlState::Resting) => (p.raised, p.body, hairline),
+        (ButtonVariant::Secondary, ControlState::Hover) => (p.hover, p.body, hairline),
+        (ButtonVariant::Secondary, ControlState::Pressed) => (p.pressed, p.body, p.border),
+        (ButtonVariant::Secondary, ControlState::Selected) => (p.focus, p.body, emphasis),
 
-        (ControlTone::Ghost, ControlState::Resting) => (transparent, p.body, transparent),
-        (ControlTone::Ghost, ControlState::Hover) => (p.hover, p.body, transparent),
-        (ControlTone::Ghost, ControlState::Pressed) => (p.pressed, p.body, transparent),
-        (ControlTone::Ghost, ControlState::Selected) => (p.focus, p.body, emphasis),
+        (ButtonVariant::Ghost, ControlState::Resting) => (transparent, p.body, transparent),
+        (ButtonVariant::Ghost, ControlState::Hover) => (p.hover, p.body, transparent),
+        (ButtonVariant::Ghost, ControlState::Pressed) => (p.pressed, p.body, transparent),
+        (ButtonVariant::Ghost, ControlState::Selected) => (p.focus, p.body, emphasis),
 
-        (ControlTone::Danger, ControlState::Resting) => (p.raised, p.error, p.error.opacity(0.55)),
-        (ControlTone::Danger, ControlState::Hover) => (p.diff_removed_bg, p.error, p.error),
-        (ControlTone::Danger, ControlState::Pressed) => (p.diff_removed_inline, p.body, p.error),
-        (ControlTone::Danger, ControlState::Selected) => (p.diff_removed_bg, p.body, p.error),
+        (ButtonVariant::Danger, ControlState::Resting) => {
+            (p.raised, p.error, p.error.opacity(0.55))
+        }
+        (ButtonVariant::Danger, ControlState::Hover) => (p.diff_removed_bg, p.error, p.error),
+        (ButtonVariant::Danger, ControlState::Pressed) => (p.diff_removed_inline, p.body, p.error),
+        (ButtonVariant::Danger, ControlState::Selected) => (p.diff_removed_bg, p.body, p.error),
         (_, ControlState::Disabled) => unreachable!(),
     };
 
@@ -208,12 +210,12 @@ pub fn control_state_style_for(
 }
 
 /// Resolve [`StateStyle`] for `(tone, state)` in the currently active theme.
-pub fn control_state_style(tone: ControlTone, state: InteractionState) -> StateStyle {
+pub fn control_state_style(tone: ButtonVariant, state: InteractionState) -> StateStyle {
     control_state_style_for(active_theme(), tone, state)
 }
 
 /// Apply a resolved [`StateStyle`] to a `Div` (background, text color, border, and cursor).
-pub fn apply_state(div: Div, tone: ControlTone, state: InteractionState) -> Div {
+pub fn apply_state(div: Div, tone: ButtonVariant, state: InteractionState) -> Div {
     let style = control_state_style(tone, state);
     let mut styled = div
         .bg(style.bg)
@@ -235,7 +237,7 @@ mod tests {
     fn active_control_states_are_distinct_and_readable_across_themes() {
         for theme in DesktopTheme::ALL {
             let p = theme.palette();
-            for tone in ControlTone::ALL {
+            for tone in ButtonVariant::ALL {
                 let resting = control_state_style_for(theme, tone, InteractionState::resting());
                 let hover = control_state_style_for(theme, tone, InteractionState::hover());
                 let pressed = control_state_style_for(theme, tone, InteractionState::pressed());

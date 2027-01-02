@@ -4,17 +4,17 @@
 //! Run headless verification with `cargo run --locked --example motion_gallery -- --headless`.
 
 use bd_gui::{
-    AppWindowSpec, ControlTone, InteractionState, Role, Shape, Space, SurfaceRole, TextRole,
-    apply_state, apply_surface, apply_text, cluster, color, keyboard_group,
+    AppWindowSpec, ButtonVariant, InteractionState, Role, Shape, Space, SurfaceRole, TextRole,
+    apply_state, apply_surface, apply_text, col, color, keyboard_group,
     motion::{
         FeedbackMotion, LEAVE, MORPH, MotionKind, MotionPoint, MotionPolicy, MotionSize,
         SurfaceTransform, apply_transform, request_frame_if_moving,
     },
     palette,
     prelude::*,
-    region,
+    region, row,
     runtime::{RuntimeApp, open_window},
-    spacer, stack,
+    spacer,
     ui::{App, Bounds, Context, IntoElement, Render, Window, div, point, px, size},
 };
 use std::{
@@ -144,9 +144,9 @@ impl Render for MotionGallery {
         let marker = self.marker_pos.value(now);
         let surface_sample = self.surface.sample(now);
 
-        let moving = self.feedback.moving(now)
-            || self.panel_size.moving(now)
-            || self.marker_pos.moving(now)
+        let moving = self.feedback.is_moving(now)
+            || self.panel_size.is_moving(now)
+            || self.marker_pos.is_moving(now)
             || surface_sample.moving;
         request_frame_if_moving(moving, window);
 
@@ -158,7 +158,8 @@ impl Render for MotionGallery {
             .p(Space::XL)
             .gap(Space::LG)
             .child(
-                cluster(Space::SM)
+                row()
+                    .gap(Space::SM)
                     .child(apply_text(div(), TextRole::Title).child("Motion Reference"))
                     .child(apply_text(div(), TextRole::Meta).child(if moving {
                         "Animating"
@@ -169,7 +170,7 @@ impl Render for MotionGallery {
                     .child(
                         apply_state(
                             div(),
-                            ControlTone::Secondary,
+                            ButtonVariant::Secondary,
                             if self.reduced_override {
                                 InteractionState::selected()
                             } else {
@@ -189,7 +190,7 @@ impl Render for MotionGallery {
                     .child(
                         apply_state(
                             div(),
-                            ControlTone::Secondary,
+                            ButtonVariant::Secondary,
                             if self.immediate_override {
                                 InteractionState::selected()
                             } else {
@@ -213,7 +214,7 @@ impl Render for MotionGallery {
                     .flex_wrap()
                     .gap(Space::LG)
                     .child(
-                        apply_surface(stack(Space::SM), SurfaceRole::Content)
+                        apply_surface(col().gap(Space::SM), SurfaceRole::Content)
                             .w(px(360.))
                             .p(Space::LG)
                             .rounded(Shape::lg())
@@ -221,7 +222,7 @@ impl Render for MotionGallery {
                             .child(
                                 apply_state(
                                     div(),
-                                    ControlTone::Primary,
+                                    ButtonVariant::Primary,
                                     if self.feedback_active {
                                         InteractionState::selected()
                                     } else {
@@ -252,15 +253,15 @@ impl Render for MotionGallery {
                             ),
                     )
                     .child(
-                        apply_surface(stack(Space::SM), SurfaceRole::Content)
+                        apply_surface(col().gap(Space::SM), SurfaceRole::Content)
                             .w(px(392.))
                             .p(Space::LG)
                             .rounded(Shape::lg())
                             .child(apply_text(div(), TextRole::Heading).child("Repositioning"))
-                            .child(cluster(Space::XS).children((0..3).map(|idx| {
+                            .child(row().gap(Space::XS).children((0..3).map(|idx| {
                                 apply_state(
                                     div(),
-                                    ControlTone::Ghost,
+                                    ButtonVariant::Ghost,
                                     if self.slot == idx {
                                         InteractionState::selected()
                                     } else {
@@ -304,11 +305,12 @@ impl Render for MotionGallery {
                     .flex_wrap()
                     .gap(Space::LG)
                     .child(
-                        apply_surface(stack(Space::SM), SurfaceRole::Content)
+                        apply_surface(col().gap(Space::SM), SurfaceRole::Content)
                             .p(Space::LG)
                             .rounded(Shape::lg())
                             .child(
-                                cluster(Space::SM)
+                                row()
+                                    .gap(Space::SM)
                                     .child(
                                         apply_text(div(), TextRole::Heading)
                                             .child("Expansion & Contraction"),
@@ -316,7 +318,7 @@ impl Render for MotionGallery {
                                     .child(
                                         apply_state(
                                             div(),
-                                            ControlTone::Secondary,
+                                            ButtonVariant::Secondary,
                                             InteractionState::resting(),
                                         )
                                         .id("toggle-expand")
@@ -344,11 +346,12 @@ impl Render for MotionGallery {
                             ),
                     )
                     .child(
-                        apply_surface(stack(Space::SM), SurfaceRole::Content)
+                        apply_surface(col().gap(Space::SM), SurfaceRole::Content)
                             .p(Space::LG)
                             .rounded(Shape::lg())
                             .child(
-                                cluster(Space::SM)
+                                row()
+                                    .gap(Space::SM)
                                     .child(
                                         apply_text(div(), TextRole::Heading)
                                             .child("Continuous Surface Transform"),
@@ -356,7 +359,7 @@ impl Render for MotionGallery {
                                     .child(
                                         apply_state(
                                             div(),
-                                            ControlTone::Primary,
+                                            ButtonVariant::Primary,
                                             InteractionState::resting(),
                                         )
                                         .id("morph-surface")
@@ -378,7 +381,7 @@ impl Render for MotionGallery {
                                     .child(
                                         apply_state(
                                             div(),
-                                            ControlTone::Secondary,
+                                            ButtonVariant::Secondary,
                                             InteractionState::resting(),
                                         )
                                         .id("reveal-surface")
@@ -433,12 +436,12 @@ fn main() {
     let done = passed.clone();
 
     RuntimeApp::new()
-        .headless(headless)
-        .theme_sync(!headless)
+        .with_headless(headless)
+        .with_theme_sync(!headless)
         .run(move |cx: &mut App| {
             let spec = AppWindowSpec::standard("org.babydragon.motion")
                 .expect("valid motion gallery ID")
-                .title("Baby Dragon · Motion Reference");
+                .with_title("Baby Dragon · Motion Reference");
             let opening = open_window(cx, &spec, |_, _| MotionGallery::new());
             cx.spawn(async move |cx| {
                 let handle = opening.await.expect("open motion gallery window");

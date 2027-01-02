@@ -1,10 +1,10 @@
 //! Anchored, reversible compact and expanded presentations of one ongoing task.
 use crate::{
     Role, Shape, color,
-    motion::{ENTER, LEAVE, MORPH, MotionValue},
+    motion::{MotionKind, MotionPolicy, MotionValue},
 };
 use gpui::{Div, IntoElement, Window, div, prelude::*, px};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// The intended presentation of an island, independent of the activity's state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,27 +79,28 @@ impl Island {
         &mut self,
         state: IslandState,
         available: (f32, f32),
-        reduced: bool,
+        policy: MotionPolicy,
         now: Instant,
     ) -> (f32, f32, f32) {
-        let (width, height, alpha, duration) = match state {
-            IslandState::Dismissed => (self.compact.0, 0., 0., LEAVE),
+        let (width, height, alpha, kind) = match state {
+            IslandState::Dismissed => (self.compact.0, 0., 0., MotionKind::Dismiss),
             IslandState::Compact => (
                 self.compact.0,
                 self.compact.1,
                 1.,
                 if self.alpha.value(now) == 0. {
-                    ENTER
+                    MotionKind::Reveal
                 } else {
-                    MORPH
+                    MotionKind::Morph
                 },
             ),
-            IslandState::Expanded => (self.expanded.0, self.expanded.1, 1., MORPH),
+            IslandState::Expanded => (self.expanded.0, self.expanded.1, 1., MotionKind::Morph),
         };
-        let duration = if reduced { Duration::ZERO } else { duration };
-        self.width.retarget(width.min(available.0), duration, now);
-        self.height.retarget(height.min(available.1), duration, now);
-        self.alpha.retarget(alpha, duration, now);
+        self.width
+            .retarget_with(width.min(available.0), kind, policy, now);
+        self.height
+            .retarget_with(height.min(available.1), kind, policy, now);
+        self.alpha.retarget_with(alpha, kind, policy, now);
         (
             self.width.value(now).clamp(0., available.0),
             self.height.value(now).clamp(0., available.1),
@@ -107,8 +108,8 @@ impl Island {
         )
     }
 
-    fn moving(&self, now: Instant) -> bool {
-        self.width.moving(now) || self.height.moving(now) || self.alpha.moving(now)
+    fn is_moving(&self, now: Instant) -> bool {
+        self.width.is_moving(now) || self.height.is_moving(now) || self.alpha.is_moving(now)
     }
 
     /// Compose an overlay inside a window-wide relative parent. The compact row
@@ -120,7 +121,7 @@ impl Island {
         &mut self,
         window: &mut Window,
         state: IslandState,
-        reduced_motion: bool,
+        policy: MotionPolicy,
         compact: impl IntoElement,
         expanded: impl IntoElement,
     ) -> Option<Div> {
@@ -131,8 +132,8 @@ impl Island {
             (f32::from(viewport.height) - 2. * margin).max(0.),
         );
         let now = Instant::now();
-        let (width, height, alpha) = self.sample(state, available, reduced_motion, now);
-        if self.moving(now) {
+        let (width, height, alpha) = self.sample(state, available, policy, now);
+        if self.is_moving(now) {
             window.request_animation_frame();
         }
         if height <= 0. || alpha <= 0. || width <= 0. {
@@ -219,13 +220,9 @@ fn corner_radius(compact_height: f32, body_height: f32, full_body_height: f32) -
     compact_radius + (expanded_radius - compact_radius) * progress
 }
 
-/// Lightweight floating contextual control capsule anchored to a surface edge
-/// without shifting underlying content or stealing keyboard focus.
-pub fn control_island(
-    anchor: IslandAnchor,
-    alignment: IslandAlignment,
-    content: impl IntoElement,
-) -> Div {
+/// Lightweight floating control capsule in a full-width band. The host overlays the band
+/// at the edge it wants; the capsule neither shifts content nor takes keyboard focus.
+pub fn control_island(alignment: IslandAlignment, content: impl IntoElement) -> Div {
     let capsule = crate::appearance::apply_elevation(
         crate::appearance::apply_surface(div(), crate::appearance::SurfaceRole::Overlay)
             .occlude()
@@ -244,13 +241,13 @@ pub fn control_island(
         IslandAlignment::Center => band.justify_center(),
         IslandAlignment::Trailing => band.justify_end(),
     };
-    let _ = anchor;
     band.child(capsule)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::motion::{LEAVE, MORPH};
 
     #[test]
     fn capsule_corners_follow_displayed_geometry() {
@@ -266,28 +263,58 @@ mod tests {
         let now = Instant::now();
         let available = (900., 700.);
         assert_eq!(
-            island.sample(IslandState::Expanded, available, false, now),
+            island.sample(
+                IslandState::Expanded,
+                available,
+                MotionPolicy::standard(),
+                now
+            ),
             (240., 48., 1.)
         );
         let mid = now + MORPH / 2;
-        let sampled = island.sample(IslandState::Expanded, available, false, mid);
+        let sampled = island.sample(
+            IslandState::Expanded,
+            available,
+            MotionPolicy::standard(),
+            mid,
+        );
         assert!(sampled.0 > 240. && sampled.0 < 480. && sampled.1 > 48.);
         assert_eq!(
-            island.sample(IslandState::Dismissed, available, false, mid),
+            island.sample(
+                IslandState::Dismissed,
+                available,
+                MotionPolicy::standard(),
+                mid
+            ),
             sampled
         );
         let settled = mid + LEAVE;
         assert_eq!(
-            island.sample(IslandState::Dismissed, available, false, settled),
+            island.sample(
+                IslandState::Dismissed,
+                available,
+                MotionPolicy::standard(),
+                settled
+            ),
             (240., 0., 0.)
         );
-        assert!(!island.moving(settled));
+        assert!(!island.is_moving(settled));
         assert_eq!(
-            island.sample(IslandState::Compact, available, true, settled),
+            island.sample(
+                IslandState::Compact,
+                available,
+                MotionPolicy::reduced(),
+                settled
+            ),
             (240., 48., 1.)
         );
         assert_eq!(
-            island.sample(IslandState::Expanded, (320., 200.), true, settled),
+            island.sample(
+                IslandState::Expanded,
+                (320., 200.),
+                MotionPolicy::reduced(),
+                settled
+            ),
             (320., 200., 1.)
         );
     }

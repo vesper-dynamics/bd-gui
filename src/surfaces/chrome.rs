@@ -1,8 +1,9 @@
 //! Window chrome, responsive side-panel clamping, rails, headers, and splitters.
 use crate::{
+    appearance::{Shape, TypeScale, color},
     appearance::{Space, TextRole, apply_text},
-    controls::row,
-    theme::{Shape, TypeScale, color},
+    primitives::row,
+    runtime::is_client_decorated,
 };
 use bd_theme::Role;
 use gpui::{CursorStyle, Div, MouseButton, SharedString, Stateful, Window, div, prelude::*, px};
@@ -104,11 +105,7 @@ pub fn tab_button(
 pub fn window_frame(window: &Window) -> Div {
     crate::keyboard_group(div().relative())
         .when(
-            matches!(
-                window.window_decorations(),
-                gpui::Decorations::Client { .. }
-            ) && !window.is_maximized()
-                && !window.is_fullscreen(),
+            is_client_decorated(window) && !window.is_maximized() && !window.is_fullscreen(),
             |d| d.rounded_xl().overflow_hidden(),
         )
         .size_full()
@@ -139,10 +136,7 @@ pub fn header_window_buttons(
     window: &Window,
     close: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
 ) -> Div {
-    let client = matches!(
-        window.window_decorations(),
-        gpui::Decorations::Client { .. }
-    );
+    let client = is_client_decorated(window);
     let controls = window.window_controls();
     let maximized = window.is_maximized();
     row().flex_none().gap_1().when(client, |d| {
@@ -306,7 +300,7 @@ pub fn header_menu_dropdown() -> Div {
 /// Concise menu row displaying a setting label, its current value, and a trailing
 /// chevron indicating further choices can be cycled or opened.
 pub fn menu_value_row(
-    id: &'static str,
+    id: impl Into<gpui::ElementId>,
     label: impl Into<SharedString>,
     value: impl Into<SharedString>,
     availability: crate::ActionAvailability,
@@ -470,10 +464,8 @@ fn empty_region() -> Div {
 /// so that only the outer four logical pixels intercept pointer events.
 pub fn resize_grips(window: &Window) -> Vec<Div> {
     use gpui::{CursorStyle::*, ResizeEdge::*};
-    if !matches!(
-        window.window_decorations(),
-        gpui::Decorations::Client { .. }
-    ) || window.is_maximized()
+    if !is_client_decorated(window)
+        || window.is_maximized()
         || window.is_fullscreen()
         || !window.is_resizable()
     {

@@ -48,7 +48,7 @@ impl HeaderMenuState {
 /// emits dismissal; hosts can use the same intent for outside clicks or
 /// Escape from the work surface.
 pub fn header_menu_region(
-    id: &'static str,
+    id: impl Into<ElementId>,
     slot_width: Pixels,
     state: &HeaderMenuState,
     labels: &[&str],
@@ -57,7 +57,7 @@ pub fn header_menu_region(
 ) -> Stateful<Div> {
     let labels: Vec<_> = labels.iter().map(ToString::to_string).collect();
     build_region(
-        id,
+        id.into(),
         slot_width,
         state,
         &labels,
@@ -74,7 +74,7 @@ pub fn header_menu_region(
 /// and scrolls when tall. A click outside emits [`HeaderMenuIntent::Dismiss`] and
 /// still reaches whatever was clicked, so no backdrop is needed.
 pub fn attached_header_menu(
-    id: &'static str,
+    id: impl Into<ElementId>,
     slot_width: Pixels,
     state: &HeaderMenuState,
     labels: &[&str],
@@ -83,7 +83,7 @@ pub fn attached_header_menu(
     on_intent: impl Fn(&HeaderMenuIntent, &mut Window, &mut App) + 'static,
 ) -> HeaderMenu {
     HeaderMenu {
-        id,
+        id: id.into(),
         slot_width,
         state: state.clone(),
         labels: labels.iter().map(ToString::to_string).collect(),
@@ -98,7 +98,7 @@ type OnIntent = Rc<dyn Fn(&HeaderMenuIntent, &mut Window, &mut App)>;
 /// Element returned by [`attached_header_menu`].
 #[derive(IntoElement)]
 pub struct HeaderMenu {
-    id: &'static str,
+    id: ElementId,
     slot_width: Pixels,
     state: HeaderMenuState,
     labels: Vec<String>,
@@ -110,7 +110,7 @@ pub struct HeaderMenu {
 impl RenderOnce for HeaderMenu {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let region = window
-            .use_keyed_state((ElementId::from(self.id), "bounds"), cx, |_, _| {
+            .use_keyed_state((self.id.clone(), "bounds"), cx, |_, _| {
                 AnchorBounds::default()
             })
             .read(cx)
@@ -160,7 +160,7 @@ impl RenderOnce for HeaderMenu {
 }
 
 fn build_region(
-    id: &'static str,
+    id: ElementId,
     slot_width: Pixels,
     state: &HeaderMenuState,
     labels: &[String],

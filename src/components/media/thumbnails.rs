@@ -25,7 +25,7 @@ pub struct ThumbnailSlot {
 
 /// Compute the visible index range `(start..end)` for a horizontal strip of
 /// uniform `item_stride_px` slots given `scroll_x_px` and `viewport_width_px`.
-pub fn visible_thumbnail_range(
+fn visible_thumbnail_range(
     total: usize,
     scroll_x_px: f32,
     viewport_width_px: f32,

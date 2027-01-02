@@ -80,13 +80,8 @@ impl Slider {
         self.ink = ink;
         self
     }
-    /// Enable mouse-wheel adjustment (enabled by default).
-    pub fn wheel(mut self) -> Self {
-        self.wheel = true;
-        self
-    }
-    /// Explicitly enable or disable mouse-wheel adjustment (for example,
-    /// `false` inside densely scrolling pages where wheel should scroll the page).
+    /// Enable or disable mouse-wheel adjustment. On by default; pass
+    /// `false` inside densely scrolling pages where the wheel should scroll the page.
     pub fn wheel_enabled(mut self, enabled: bool) -> Self {
         self.wheel = enabled;
         self

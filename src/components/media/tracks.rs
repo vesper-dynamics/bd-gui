@@ -2,14 +2,14 @@
 
 use crate::{
     appearance::{
-        ControlTone, InteractionState, Shape, Space, SurfaceRole, TextRole, apply_state,
+        ButtonVariant, InteractionState, Shape, Space, SurfaceRole, TextRole, apply_state,
         apply_surface, apply_text, color, palette,
     },
     components::{actions_ui::PresentationMode, monitoring::level_meter},
     primitives::{
         drawing::paint_rounded_rect,
         focus::focus_ring,
-        layout::{cluster, spacer},
+        layout::{row, spacer},
     },
 };
 use bd_theme::Role;
@@ -49,9 +49,9 @@ pub fn track_header(
             apply_state(
                 div(),
                 if active && role == Role::Error {
-                    ControlTone::Danger
+                    ButtonVariant::Danger
                 } else {
-                    ControlTone::Ghost
+                    ButtonVariant::Ghost
                 },
                 if active {
                     InteractionState::selected()
@@ -84,7 +84,8 @@ pub fn track_header(
         .flex_col()
         .gap(Space::XS)
         .child(
-            cluster(Space::XS)
+            row()
+                .gap(Space::XS)
                 .child(
                     apply_text(div(), TextRole::Label)
                         .truncate()
@@ -102,7 +103,7 @@ pub fn track_header(
 
 /// Downsample waveform peak amplitudes to at most `max_bars` buckets using peak-max
 /// aggregation so dense audio buffers preserve transient peaks without excess quads.
-pub fn downsample_peaks(peaks: &[f32], max_bars: usize) -> Vec<f32> {
+fn downsample_peaks(peaks: &[f32], max_bars: usize) -> Vec<f32> {
     if peaks.is_empty() || max_bars == 0 {
         return Vec::new();
     }

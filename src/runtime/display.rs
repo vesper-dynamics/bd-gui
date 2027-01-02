@@ -18,7 +18,7 @@ impl DisplayInfo {
     fn from_bounds(id: DisplayId, bounds: Bounds<Pixels>) -> Option<Self> {
         let width = f32::from(bounds.size.width).max(1.);
         let height = f32::from(bounds.size.height).max(1.);
-        let logical_size = LogicalSize::new(width, height).ok()?;
+        let logical_size = LogicalSize::try_new(width, height).ok()?;
         Some(Self {
             id,
             bounds,
@@ -30,7 +30,7 @@ impl DisplayInfo {
     pub fn available_size(self, top: f32, right: f32, bottom: f32, left: f32) -> LogicalSize {
         let w = (self.logical_size.width() - left.max(0.) - right.max(0.)).max(1.);
         let h = (self.logical_size.height() - top.max(0.) - bottom.max(0.)).max(1.);
-        LogicalSize::new(w, h).unwrap_or(self.logical_size)
+        LogicalSize::try_new(w, h).unwrap_or(self.logical_size)
     }
 }
 
@@ -52,11 +52,6 @@ pub fn primary_display(cx: &App) -> Option<DisplayInfo> {
 pub fn window_display(window: &Window, cx: &App) -> Option<DisplayInfo> {
     let display = window.display(cx).or_else(|| cx.primary_display())?;
     DisplayInfo::from_bounds(display.id(), display.bounds())
-}
-
-/// Current HiDPI scale factor for `window` (e.g. `1.0`, `1.5`, `2.0`).
-pub fn window_scale_factor(window: &Window) -> f32 {
-    window.scale_factor()
 }
 
 /// Observe display, scale-factor, or window-bounds changes for `window`.
@@ -81,7 +76,7 @@ mod tests {
                 origin: point(px(0.), px(0.)),
                 size: size(px(1920.), px(1080.)),
             },
-            logical_size: LogicalSize::new(1920., 1080.).unwrap(),
+            logical_size: LogicalSize::try_new(1920., 1080.).unwrap(),
         };
         let avail = info.available_size(44., 12., 0., 12.);
         assert_eq!(avail.width(), 1896.);

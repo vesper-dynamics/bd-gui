@@ -5,12 +5,12 @@ use crate::{
     primitives::{
         drawing::paint_rounded_rect,
         focus::focus_ring,
-        input::{LinearTrack, TrackAxis, wheel_step},
+        input::{LinearTrack, wheel_step},
     },
 };
 use gpui::{
-    App, Bounds, Div, ElementId, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels,
-    ScrollEvent, Stateful, Window, canvas, div, point, prelude::*, px, size,
+    App, Axis, Bounds, Div, ElementId, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+    Pixels, ScrollEvent, Stateful, Window, canvas, div, point, prelude::*, px, size,
 };
 use std::{cell::Cell, rc::Rc};
 
@@ -109,7 +109,7 @@ pub fn scrubber(
                     .on_mouse_down(MouseButton::Left, move |ev: &MouseDownEvent, w, cx| {
                         let track = LinearTrack {
                             bounds: b_down.get(),
-                            axis: TrackAxis::Horizontal,
+                            axis: Axis::Horizontal,
                         };
                         cb(f64::from(track.fraction_at(ev.position)) * dur, w, cx);
                     })
@@ -117,7 +117,7 @@ pub fn scrubber(
                         if ev.pressed_button == Some(MouseButton::Left) {
                             let track = LinearTrack {
                                 bounds: b_move.get(),
-                                axis: TrackAxis::Horizontal,
+                                axis: Axis::Horizontal,
                             };
                             cb_move(f64::from(track.fraction_at(ev.position)) * dur, w, cx);
                         }

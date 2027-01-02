@@ -6,7 +6,7 @@ use crate::{
 use bd_ui::command::{Chord, Modifiers, Registry};
 use gpui::{
     App, Div, ElementId, FocusHandle, IntoElement, KeyDownEvent, SharedString, Stateful,
-    UniformList, UniformListScrollHandle, Window, deferred, div, prelude::*, px, uniform_list,
+    UniformList, UniformListScrollHandle, Window, deferred, div, prelude::*, uniform_list,
 };
 use std::rc::Rc;
 
@@ -247,30 +247,4 @@ pub fn virtual_list<R: IntoElement + 'static>(
     })
     .track_scroll(scroll)
     .size_full()
-}
-
-/// Common keyboard-focusable virtual row with a visible and accessible selection state.
-pub fn selectable_row(
-    id: impl Into<ElementId>,
-    selected: bool,
-    label: impl Into<SharedString>,
-) -> Stateful<Div> {
-    let label = label.into();
-    div()
-        .id(id)
-        .role(gpui::Role::Button)
-        .aria_label(label.clone())
-        .aria_selected(selected)
-        .tab_index(0)
-        .h(crate::scale_font(px(28.)))
-        .px_2()
-        .flex()
-        .items_center()
-        .gap_2()
-        .cursor_pointer()
-        .text_color(color(Role::Body))
-        .when(selected, |d| d.bg(color(Role::Focus)))
-        .hover(|d| d.bg(color(Role::Hover)))
-        .focus_visible(|d| d.border_1().border_color(color(Role::Accent)))
-        .child(label)
 }

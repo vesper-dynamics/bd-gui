@@ -4,9 +4,9 @@
 //! Hermite retargeting, reduced-motion/keyboard-immediate policy, and zero idle
 //! frame requests once settled.
 
-pub mod chrome;
-pub mod composite;
-pub mod value;
+pub(crate) mod chrome;
+pub(crate) mod composite;
+pub(crate) mod value;
 
 pub use chrome::ContextChrome;
 pub use composite::{

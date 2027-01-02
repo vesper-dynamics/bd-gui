@@ -1,10 +1,10 @@
 //! Continuous, in-flow work surface with an interruptible contextual side region.
 use crate::{
     Role, SIDEBAR_RAIL_WIDTH, color,
-    motion::{MORPH, MotionValue},
+    motion::{MotionKind, MotionPolicy, MotionValue},
 };
 use gpui::{Div, IntoElement, Window, div, prelude::*, px};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// Edge at which a contextual region grows into the existing work surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +41,7 @@ impl WorkSurface {
         &mut self,
         expanded: bool,
         available: f32,
-        reduced: bool,
+        policy: MotionPolicy,
         now: Instant,
     ) -> (f32, f32) {
         let rail = SIDEBAR_RAIL_WIDTH.min(available.max(0.));
@@ -50,7 +50,7 @@ impl WorkSurface {
             .min(self.expanded_width);
         let target = if expanded { limit } else { rail };
         self.width
-            .retarget(target, if reduced { Duration::ZERO } else { MORPH }, now);
+            .retarget_with(target, MotionKind::Morph, policy, now);
         (rail, self.width.value(now).clamp(rail, limit))
     }
 
@@ -64,7 +64,7 @@ impl WorkSurface {
         &mut self,
         window: &mut Window,
         expanded: bool,
-        reduced_motion: bool,
+        policy: MotionPolicy,
         work: impl IntoElement,
         toggle: impl IntoElement,
         contextual: impl IntoElement,
@@ -73,10 +73,10 @@ impl WorkSurface {
         let (rail, width) = self.sample(
             expanded,
             f32::from(window.viewport_size().width),
-            reduced_motion,
+            policy,
             now,
         );
-        if self.width.moving(now) {
+        if self.width.is_moving(now) {
             window.request_animation_frame();
         }
         let rail = div()
@@ -137,22 +137,45 @@ impl WorkSurface {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::motion::MORPH;
 
     #[test]
     fn open_reverse_and_resize_preserve_the_continuous_layout() {
         let mut surface = WorkSurface::new(SurfaceSide::Trailing, 280., 320.);
         let now = Instant::now();
-        assert_eq!(surface.sample(true, 800., false, now).1, SIDEBAR_RAIL_WIDTH);
-        let halfway = now + MORPH / 2;
-        let width = surface.sample(true, 800., false, halfway).1;
-        assert!(width > SIDEBAR_RAIL_WIDTH && width < 280.);
-        assert_eq!(surface.sample(false, 800., false, halfway).1, width);
         assert_eq!(
-            surface.sample(false, 800., false, halfway + MORPH).1,
+            surface.sample(true, 800., MotionPolicy::standard(), now).1,
             SIDEBAR_RAIL_WIDTH
         );
-        assert_eq!(surface.sample(true, 480., true, halfway + MORPH).1, 160.);
-        assert_eq!(surface.sample(true, 800., true, halfway + MORPH).1, 280.);
-        assert!(!surface.width.moving(halfway + MORPH));
+        let halfway = now + MORPH / 2;
+        let width = surface
+            .sample(true, 800., MotionPolicy::standard(), halfway)
+            .1;
+        assert!(width > SIDEBAR_RAIL_WIDTH && width < 280.);
+        assert_eq!(
+            surface
+                .sample(false, 800., MotionPolicy::standard(), halfway)
+                .1,
+            width
+        );
+        assert_eq!(
+            surface
+                .sample(false, 800., MotionPolicy::standard(), halfway + MORPH)
+                .1,
+            SIDEBAR_RAIL_WIDTH
+        );
+        assert_eq!(
+            surface
+                .sample(true, 480., MotionPolicy::reduced(), halfway + MORPH)
+                .1,
+            160.
+        );
+        assert_eq!(
+            surface
+                .sample(true, 800., MotionPolicy::reduced(), halfway + MORPH)
+                .1,
+            280.
+        );
+        assert!(!surface.width.is_moving(halfway + MORPH));
     }
 }

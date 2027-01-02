@@ -1,9 +1,9 @@
 //! Draggable, keyboard-operable edge between two regions.
 
-use crate::{appearance::color, surfaces::workspace::SplitAxis};
+use crate::appearance::color;
 use bd_theme::Role;
 use gpui::{
-    App, CursorStyle, DispatchPhase, ElementId, KeyDownEvent, MouseButton, MouseDownEvent,
+    App, Axis, CursorStyle, DispatchPhase, ElementId, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, Pixels, Point, Window, canvas, div, prelude::*, px,
 };
 use std::{cell::Cell, rc::Rc};
@@ -17,7 +17,7 @@ type Change = Rc<dyn Fn(f32, &mut Window, &mut App)>;
 pub(super) struct ResizeHandle {
     id: &'static str,
     label: &'static str,
-    axis: SplitAxis,
+    axis: Axis,
     value: f32,
     key_step: f32,
     measure: Measure,
@@ -29,7 +29,7 @@ impl ResizeHandle {
     pub(super) fn new(
         id: &'static str,
         label: &'static str,
-        axis: SplitAxis,
+        axis: Axis,
         value: f32,
         key_step: f32,
         measure: impl Fn(Point<Pixels>) -> f32 + 'static,
@@ -57,7 +57,7 @@ impl RenderOnce for ResizeHandle {
             .read(cx)
             .clone();
         let (value, step) = (self.value, self.key_step);
-        let horizontal = self.axis == SplitAxis::Horizontal;
+        let horizontal = self.axis == Axis::Horizontal;
         let (back, forward) = if horizontal {
             ("left", "right")
         } else {

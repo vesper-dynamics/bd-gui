@@ -1,12 +1,27 @@
 //! Synthetic reference page for shared command, virtual row and settings models.
 use bd_gui::{
-    ActionAvailability, ButtonVariant, Role, Tree, action_button, card, col, color,
+    ActionAvailability, Axis, ButtonVariant, Role, Tree, action_button, card, col, color,
     command::{Chord, Command, Modifiers, Registry},
-    interaction::{command_menu, selectable_row, shortcut, virtual_list},
+    command_menu, list_row,
     model::{Draft, Stream},
-    row, section_label,
+    row, section_label, shortcut, virtual_list,
 };
 use gpui::{Context, IntoElement, Render, UniformListScrollHandle, Window, div, prelude::*, px};
+
+/// Fixed-height list row with a visible and accessible label.
+fn record_row(
+    id: impl Into<gpui::ElementId>,
+    selected: bool,
+    label: impl Into<gpui::SharedString>,
+) -> gpui::Stateful<gpui::Div> {
+    let label = label.into();
+    list_row(id, selected)
+        .aria_label(label.clone())
+        .h(bd_gui::scale_font(px(28.)))
+        .flex()
+        .items_center()
+        .child(label)
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Action {
@@ -22,7 +37,7 @@ pub struct Demo {
     current: bool,
     log: Stream<String>,
     scroll: UniformListScrollHandle,
-    scrollbar: bd_gui::scrollbar::ScrollbarState,
+    scrollbar: bd_gui::ScrollbarState,
     selected: Option<usize>,
     tree: Tree<u8>,
     revision: u64,
@@ -124,7 +139,7 @@ impl Render for Demo {
             move |index, _, app| {
                 let selected = select.read(app).selected == Some(index);
                 let click = select.clone();
-                selectable_row(
+                record_row(
                     ("sample-row", index),
                     selected,
                     format!("Record {:07}", index + 1),
@@ -160,7 +175,7 @@ impl Render for Demo {
                     )
                 });
         let source = bd_gui::drag::source(
-            selectable_row("drag-sample", false, "Drag synthetic record"),
+            record_row("drag-sample", false, "Drag synthetic record"),
             bd_gui::model::Drag {
                 source: 1usize,
                 revision: self.revision,
@@ -168,7 +183,7 @@ impl Render for Demo {
             "Synthetic record",
         );
         let target = bd_gui::drag::target(
-            selectable_row(
+            record_row(
                 "drop-sample",
                 self.dropped.is_some(),
                 if self.dropped.is_some() {
@@ -271,9 +286,10 @@ impl Render for Demo {
                             .flex_1()
                             .min_h(px(0.))
                             .child(div().flex_1().h_full().child(list))
-                            .child(bd_gui::scrollbar::render_scrollbar(
+                            .child(bd_gui::scrollbar(
                                 "million-scrollbar",
-                                self.scroll.clone(),
+                                &self.scroll,
+                                Axis::Vertical,
                                 self.scrollbar.clone(),
                                 cx,
                             )),

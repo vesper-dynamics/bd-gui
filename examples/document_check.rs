@@ -33,15 +33,16 @@ fn main() {
     let passed = Rc::new(Cell::new(false));
     let result = passed.clone();
     gpui_platform::headless().run(move |cx: &mut App| {
-        bd_gui::theme_sync::start_with_store(cx, store, bd_gui::DesktopTheme::Vesper, None);
+        bd_gui::start_theme_sync_with_store(cx, store, bd_gui::DesktopTheme::Vesper, None);
         assert_eq!(bd_gui::active_font_scale(), scale);
         let opening = cx.open_window(
             AppWindowSpec::standard("org.babydragon.document.check")
                 .unwrap()
-                .options(cx, None),
+                .options(cx),
             |_, cx| {
                 cx.new(|cx| {
-                    DocumentField::new("Synthetic document", "first\n😀second", 1024, cx).unwrap()
+                    DocumentField::try_new("Synthetic document", "first\n😀second", 1024, cx)
+                        .unwrap()
                 })
             },
         );

@@ -1,12 +1,12 @@
 //! Standalone `bd-gui` component & theme gallery (second consumer of `bd-gui`).
 //!
 //! Run with: `cargo run --locked --example gallery`
-use bd_gui::interaction::ModalScope;
+use bd_gui::ModalScope;
 use bd_gui::{
     ActionAvailability, AppWindowSpec, ButtonVariant, Icon, Role, TextField, action_button,
-    active_theme, badge, banner, button_variant, canvas_bg, card, col, color, drag_spacer,
-    icon_button, kbd, keyboard_group, pill, progress_bar, resize_grips, row, section_label,
-    segmented_track, set_theme, status_badge, titlebar_shell, toggle_row,
+    active_theme, badge, banner, button, canvas_bg, card, col, color, drag_spacer, icon_button,
+    kbd, keyboard_group, pill, progress_bar, resize_grips, row, section_label, segmented_track,
+    set_theme, status_badge, titlebar_shell, toggle_row,
 };
 use gpui::{App, Context, Entity, Window, div, prelude::*, px};
 #[path = "support/interaction.rs"]
@@ -53,10 +53,7 @@ impl gpui::Render for Gallery {
                 )
                 .bg(canvas_bg());
         }
-        let client = matches!(
-            window.window_decorations(),
-            gpui::Decorations::Client { .. }
-        );
+        let client = bd_gui::is_client_decorated(window);
         let theme = active_theme();
         let header =
             titlebar_shell()
@@ -144,15 +141,11 @@ impl gpui::Render for Gallery {
                                         cx.notify();
                                     }),
                                 ))
-                                .child(button_variant(
-                                    "b-sec",
-                                    "Secondary",
-                                    ButtonVariant::Secondary,
-                                ))
-                                .child(button_variant("b-gh", "Ghost", ButtonVariant::Ghost))
-                                .child(button_variant("b-dan", "Danger", ButtonVariant::Danger))
+                                .child(button("b-sec", "Secondary", ButtonVariant::Secondary))
+                                .child(button("b-gh", "Ghost", ButtonVariant::Ghost))
+                                .child(button("b-dan", "Danger", ButtonVariant::Danger))
                                 .child(
-                                    button_variant("b-mod", "Open modal", ButtonVariant::Secondary)
+                                    button("b-mod", "Open modal", ButtonVariant::Secondary)
                                         .on_click(cx.listener(|g, _, w, cx| {
                                             g.modal.open(w, cx);
                                             cx.notify();
@@ -304,12 +297,12 @@ fn main() {
         let opening = cx.open_window(
             AppWindowSpec::standard("org.babydragon.gallery")
                 .expect("valid app ID")
-                .options(cx, None),
+                .options(cx),
             |window, cx| {
                 window.set_window_title("bd-gui Gallery");
                 cx.new(|cx| {
                     let field = cx.new(|cx| {
-                        TextField::new("Example", "Type or paste text…", "", 4096, cx)
+                        TextField::try_new("Example", "Type or paste text…", "", 4096, cx)
                             .expect("valid initial value")
                     });
                     cx.observe(&field, |_, _, cx| cx.notify()).detach();
@@ -319,7 +312,7 @@ fn main() {
                         modal: ModalScope::new(cx),
                         demo: cx.new(|_| interaction::Demo::new()),
                         #[cfg(feature = "document")]
-                        document: cx.new(|cx| bd_gui::document::DocumentField::new(
+                        document: cx.new(|cx| bd_gui::document::DocumentField::try_new(
                             "Synthetic Markdown document",
                             "# Baby Dragon\n\nThis is a real bd-editor document.\nType, paste, select, undo, and navigate.\nNo file is connected.",
                             256*1024, cx

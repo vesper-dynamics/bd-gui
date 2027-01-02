@@ -16,7 +16,7 @@ struct Gallery {
 impl Gallery {
     fn new(cx: &mut Context<Self>) -> Self {
         let field = cx.new(|cx| {
-            TextField::new("Title", "Untitled", "A quiet workspace", 4096, cx)
+            TextField::try_new("Title", "Untitled", "A quiet workspace", 4096, cx)
                 .expect("fixture text")
         });
         cx.observe(&field, |_, _, cx| cx.notify()).detach();
@@ -81,13 +81,15 @@ impl Render for Gallery {
             .child(div().text_color(color(Role::Muted)).child("Document title"))
             .child(self.field.read(cx).text().to_owned())
             .child(div().text_color(color(Role::Muted)).child("60 paragraphs"));
-        let content = self
-            .surface
-            .render(window, self.inspector, false, work, toggle, inspector);
-        let client = matches!(
-            window.window_decorations(),
-            bd_gui::ui::Decorations::Client { .. }
+        let content = self.surface.render(
+            window,
+            self.inspector,
+            bd_gui::motion::MotionPolicy::standard(),
+            work,
+            toggle,
+            inspector,
         );
+        let client = bd_gui::is_client_decorated(window);
         let header = bd_gui::titlebar_shell()
             .child(bd_gui::drag_spacer(client))
             .child(bd_gui::header_window_buttons(window, |_, w, _| {
@@ -109,10 +111,9 @@ impl Render for Gallery {
 }
 
 fn main() {
-    bd_gui::run_standard_window(
-        "org.babydragon.surface-gallery",
-        "Work surface",
-        true,
-        |_, cx| Gallery::new(cx),
-    );
+    let spec = bd_gui::AppWindowSpec::standard("org.babydragon.surface-gallery")
+        .expect("valid gallery ID")
+        .with_title("Work surface")
+        .with_transparent(true);
+    bd_gui::RuntimeApp::new().run_window(spec, |_, cx| Gallery::new(cx));
 }

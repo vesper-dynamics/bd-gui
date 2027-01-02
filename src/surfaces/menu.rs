@@ -13,7 +13,8 @@ use crate::{
 };
 use bd_theme::Role;
 use gpui::{
-    App, Deferred, Div, KeyDownEvent, Pixels, Point, SharedString, Window, div, prelude::*, px,
+    App, Deferred, Div, ElementId, KeyDownEvent, Pixels, Point, SharedString, Window, div,
+    prelude::*, px,
 };
 use std::{cell::Cell, rc::Rc};
 
@@ -305,7 +306,7 @@ fn step(selectable: &[bool], current: Option<usize>, forward: bool) -> Option<us
 pub fn select_field(
     menu: &PopupMenu,
     window: &mut Window,
-    id: &'static str,
+    id: impl Into<ElementId>,
     label: &'static str,
     options: &[SharedString],
     selected: usize,

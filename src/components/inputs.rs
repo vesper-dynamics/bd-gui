@@ -2,7 +2,7 @@
 
 use crate::{
     appearance::{
-        BorderRole, ControlTone, InteractionState, Shape, Space, SurfaceRole, TextRole,
+        BorderRole, ButtonVariant, InteractionState, Shape, Space, SurfaceRole, TextRole,
         apply_state, apply_surface, apply_text, border_style, color, palette,
     },
     components::{
@@ -12,12 +12,12 @@ use crate::{
     primitives::{
         drawing::icon_glyph,
         focus::focus_ring,
-        input::{LinearTrack, TrackAxis, wheel_step},
+        input::{LinearTrack, wheel_step},
     },
 };
 use bd_theme::Role;
 use gpui::{
-    App, Bounds, Div, ElementId, Entity, Hsla, KeyDownEvent, MouseButton, MouseDownEvent,
+    App, Axis, Bounds, Div, ElementId, Entity, Hsla, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, Pixels, ScrollEvent, SharedString, Stateful, Toggled, Window, canvas, div,
     prelude::*, px,
 };
@@ -48,7 +48,7 @@ pub fn search_bar(
 }
 
 /// Clamp and step a numeric value safely inside `min..=max`.
-pub fn step_numeric(value: f64, delta: f64, min: f64, max: f64) -> f64 {
+fn step_numeric(value: f64, delta: f64, min: f64, max: f64) -> f64 {
     if !min.is_finite() || !max.is_finite() {
         return 0.;
     }
@@ -130,7 +130,7 @@ pub fn numeric_input(
                 }
             })
             .child(
-                apply_state(div(), ControlTone::Ghost, InteractionState::resting())
+                apply_state(div(), ButtonVariant::Ghost, InteractionState::resting())
                     .id("num-dec")
                     .px(Space::XS)
                     .rounded(Shape::xs())
@@ -150,7 +150,7 @@ pub fn numeric_input(
                     .child(formatted),
             )
             .child(
-                apply_state(div(), ControlTone::Ghost, InteractionState::resting())
+                apply_state(div(), ButtonVariant::Ghost, InteractionState::resting())
                     .id("num-inc")
                     .px(Space::XS)
                     .rounded(Shape::xs())
@@ -259,7 +259,7 @@ pub fn radio_option(
 }
 
 /// Clamp and order a normalized range `(start, end)` within `0.0..=1.0`.
-pub fn clamp_range(start: f32, end: f32) -> (f32, f32) {
+fn clamp_range(start: f32, end: f32) -> (f32, f32) {
     let a = if start.is_finite() {
         start.clamp(0., 1.)
     } else {
@@ -274,7 +274,7 @@ pub fn clamp_range(start: f32, end: f32) -> (f32, f32) {
 }
 
 /// Update whichever handle of `(start, end)` is closer to `fraction`.
-pub fn update_closest_handle(start: f32, end: f32, fraction: f32) -> (f32, f32) {
+fn update_closest_handle(start: f32, end: f32, fraction: f32) -> (f32, f32) {
     let (s, e) = clamp_range(start, end);
     let f = if fraction.is_finite() {
         fraction.clamp(0., 1.)
@@ -289,7 +289,7 @@ pub fn update_closest_handle(start: f32, end: f32, fraction: f32) -> (f32, f32) 
 }
 
 /// Shift a normalized range `(start, end)` by `delta` while preserving its span.
-pub fn shift_range(start: f32, end: f32, delta: f32) -> (f32, f32) {
+fn shift_range(start: f32, end: f32, delta: f32) -> (f32, f32) {
     let (s, e) = clamp_range(start, end);
     if !delta.is_finite() || delta == 0. {
         return (s, e);
@@ -332,7 +332,7 @@ pub fn range_slider(
             .on_mouse_down(MouseButton::Left, move |ev: &MouseDownEvent, w, cx| {
                 let track = LinearTrack {
                     bounds: bounds_down.get(),
-                    axis: TrackAxis::Horizontal,
+                    axis: Axis::Horizontal,
                 };
                 let (ns, ne) = update_closest_handle(s, e, track.fraction_at(ev.position));
                 cb(ns, ne, w, cx);
@@ -341,7 +341,7 @@ pub fn range_slider(
                 if ev.pressed_button == Some(MouseButton::Left) {
                     let track = LinearTrack {
                         bounds: bounds_move.get(),
-                        axis: TrackAxis::Horizontal,
+                        axis: Axis::Horizontal,
                     };
                     let (ns, ne) = update_closest_handle(s, e, track.fraction_at(ev.position));
                     cb_move(ns, ne, w, cx);

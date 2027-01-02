@@ -6,10 +6,6 @@ use gpui::{
     StatefulInteractiveElement, Styled, Window, div,
 };
 
-pub use super::actions::{ActionAvailability, keyboard_group};
-pub use bd_ui::Focus;
-pub use gpui::{FocusHandle as NativeFocusHandle, Focusable, Role as AccessibilityRole};
-
 /// Direction of keyboard focus traversal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FocusDirection {

@@ -6,11 +6,6 @@ use gpui::{
     Svg, Window, fill, img, outline, size, svg,
 };
 
-pub use gpui::{
-    Font, FontFeatures, FontStyle, FontWeight, HighlightStyle, Image, ImageFormat, PaintQuad,
-    PathBuilder, RenderImage, ShapedLine, StyledText, TextAlign, TextRun, canvas,
-};
-
 /// Paint a rounded rectangle with an optional `1px` border on a custom `canvas`.
 pub fn paint_rounded_rect(
     window: &mut Window,

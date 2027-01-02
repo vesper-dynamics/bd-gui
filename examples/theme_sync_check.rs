@@ -2,7 +2,7 @@
 //! Uses only disposable settings and GPUI's private headless backend.
 use bd_gui::{
     AppWindowSpec, DesktopTheme, FontScale, TypeScale, active_font_scale, active_theme,
-    choose_shared_font_scale, choose_shared_theme, theme_sync::start_with_store,
+    choose_shared_font_scale, choose_shared_theme, start_theme_sync_with_store,
 };
 use bd_theme::{
     Theme,
@@ -33,7 +33,7 @@ impl gpui::Render for Sample {
         div()
             .size_full()
             .bg(bd_gui::canvas_bg())
-            .child(bd_gui::button_variant(
+            .child(bd_gui::button(
                 "shared-control",
                 theme.label(),
                 bd_gui::ButtonVariant::Primary,
@@ -50,7 +50,7 @@ fn gui(path: PathBuf, publisher: bool, headless: bool, bundle: bool) {
     };
     application.run(move |app: &mut App| {
         let store = ThemeStore::at(path);
-        start_with_store(app, store.clone(), DesktopTheme::Vesper, None);
+        start_theme_sync_with_store(app, store.clone(), DesktopTheme::Vesper, None);
         let painted = Rc::new(Cell::new(DesktopTheme::Matrix));
         let marker = painted.clone();
         let painted_scale = Rc::new(Cell::new(FontScale::DEFAULT));
@@ -61,7 +61,7 @@ fn gui(path: PathBuf, publisher: bool, headless: bool, bundle: bool) {
         let opening = app.open_window(
             AppWindowSpec::standard("org.babydragon.theme.sync.check")
                 .unwrap()
-                .options(app, None),
+                .options(app),
             |_, cx| {
                 cx.new(|_| Sample {
                     painted: marker,
@@ -106,8 +106,10 @@ fn gui(path: PathBuf, publisher: bool, headless: bool, bundle: bool) {
                         .unwrap();
                     assert_eq!(store.read_icon_theme().unwrap().as_deref(), Some("hicolor"));
                 } else {
-                    assert!(cx.update(|app| choose_shared_theme(app, DesktopTheme::Ocean)));
-                    assert!(cx.update(|app| choose_shared_font_scale(app, target_scale)));
+                    cx.update(|app| choose_shared_theme(app, DesktopTheme::Ocean))
+                        .expect("queue shared theme");
+                    cx.update(|app| choose_shared_font_scale(app, target_scale))
+                        .expect("queue shared font scale");
                 }
             }
             let deadline = Instant::now() + Duration::from_secs(6);

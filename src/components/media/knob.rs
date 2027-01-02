@@ -12,7 +12,7 @@ use gpui::{
 use std::{cell::Cell, rc::Rc};
 
 /// Step a precision parameter value cleanly with coarse or fine increments.
-pub fn step_parameter(value: f64, delta: f64, range: (f64, f64)) -> f64 {
+fn step_parameter(value: f64, delta: f64, range: (f64, f64)) -> f64 {
     let (lo, hi) = if range.0 <= range.1 {
         range
     } else {

@@ -12,7 +12,7 @@ pub struct LogicalSize {
 
 impl LogicalSize {
     /// Reject dimensions outside 1..=32768 logical pixels, including non-finite values.
-    pub fn new(width: f32, height: f32) -> Result<Self, SurfaceError> {
+    pub fn try_new(width: f32, height: f32) -> Result<Self, SurfaceError> {
         if [width, height].into_iter().all(positive) {
             Ok(Self { width, height })
         } else {
@@ -95,7 +95,7 @@ pub struct AppWindowSpec {
 
 impl AppWindowSpec {
     /// Validate a window request; the minimum cannot exceed the initial size.
-    pub fn new(
+    pub fn try_new(
         app_id: impl Into<String>,
         initial: LogicalSize,
         minimum: LogicalSize,
@@ -121,54 +121,58 @@ impl AppWindowSpec {
 
     /// Standard app dimensions (1240×760, minimum 480×400), with requested client frame.
     pub fn standard(app_id: impl Into<String>) -> Result<Self, SurfaceError> {
-        Self::new(
+        Self::try_new(
             app_id,
-            LogicalSize::new(1240., 760.)?,
-            LogicalSize::new(480., 400.)?,
+            LogicalSize::try_new(1240., 760.)?,
+            LogicalSize::try_new(480., 400.)?,
             FrameStyle::Client,
         )
     }
 
     /// Set the initial window title applied when opened via [`crate::runtime::open_window`].
-    pub fn title(mut self, title: impl Into<String>) -> Self {
+    pub fn with_title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(title.into());
         self
     }
 
     /// Configured window title, if any.
-    pub fn title_str(&self) -> Option<&str> {
+    pub fn title(&self) -> Option<&str> {
         self.title.as_deref()
     }
 
+    /// Name for diagnostics: the title, or the application ID without one.
+    pub(crate) fn label(&self) -> &str {
+        self.title.as_deref().unwrap_or(&self.app_id)
+    }
+
     /// Request a transparent window background on Linux for client-decorated rounded frames.
-    pub const fn transparent(mut self, transparent: bool) -> Self {
+    pub const fn with_transparent(mut self, transparent: bool) -> Self {
         self.transparent = transparent;
         self
     }
 
     /// Request fullscreen initial bounds.
-    pub const fn fullscreen(mut self, fullscreen: bool) -> Self {
+    pub const fn with_fullscreen(mut self, fullscreen: bool) -> Self {
         self.fullscreen = fullscreen;
         self
     }
 
     /// Target a specific display when opening this window.
-    pub const fn display(mut self, display: DisplayId) -> Self {
+    pub const fn with_display(mut self, display: DisplayId) -> Self {
         self.display = Some(display);
         self
     }
 
     /// Control whether the window can be resized by the user.
-    pub const fn resizable(mut self, resizable: bool) -> Self {
+    pub const fn with_resizable(mut self, resizable: bool) -> Self {
         self.resizable = resizable;
         self
     }
 
     /// Build native options without opening or focusing any window.
-    pub fn options(&self, cx: &App, display: Option<DisplayId>) -> WindowOptions {
-        let target_display = display.or(self.display);
+    pub fn options(&self, cx: &App) -> WindowOptions {
         let bounds = Bounds::centered(
-            target_display,
+            self.display,
             size(px(self.initial.width), px(self.initial.height)),
             cx,
         );
@@ -179,7 +183,7 @@ impl AppWindowSpec {
         };
         let mut options = WindowOptions {
             app_id: Some(self.app_id.clone()),
-            display_id: target_display,
+            display_id: self.display,
             window_bounds: Some(window_bounds),
             window_min_size: Some(size(px(self.minimum.width), px(self.minimum.height))),
             is_resizable: self.resizable,
@@ -189,8 +193,9 @@ impl AppWindowSpec {
         if self.frame == FrameStyle::Client {
             options.window_decorations = Some(gpui::WindowDecorations::Client);
         }
+        #[cfg(target_os = "linux")]
         if self.transparent {
-            crate::runtime::app::apply_transparent_background(&mut options);
+            options.window_background = gpui::WindowBackgroundAppearance::Transparent;
         }
         options
     }
@@ -209,11 +214,11 @@ mod tests {
     fn rejects_bad_dimensions_and_ids() {
         for bad in [0., -1., f32::NAN, f32::INFINITY] {
             assert_eq!(
-                LogicalSize::new(bad, 20.),
+                LogicalSize::try_new(bad, 20.),
                 Err(SurfaceError::InvalidDimensions)
             );
             assert_eq!(
-                DesktopSurface::new(
+                DesktopSurface::try_new(
                     "test",
                     DesktopRole::Panel {
                         edge: Edge::Top,
@@ -233,10 +238,10 @@ mod tests {
             Err(SurfaceError::InvalidIdentifier)
         );
         assert_eq!(
-            AppWindowSpec::new(
+            AppWindowSpec::try_new(
                 "org.babydragon.test",
-                LogicalSize::new(100., 100.).unwrap(),
-                LogicalSize::new(200., 100.).unwrap(),
+                LogicalSize::try_new(100., 100.).unwrap(),
+                LogicalSize::try_new(200., 100.).unwrap(),
                 FrameStyle::Native
             ),
             Err(SurfaceError::InvalidDimensions)

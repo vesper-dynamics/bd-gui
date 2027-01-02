@@ -1,9 +1,10 @@
 //! Explicit action binding and keyboard traversal. Widgets never perform host
 //! operations on their own. GPUI synthesizes Enter/Space clicks for focused elements.
 
-use crate::{ButtonVariant, Role, TypeScale, button_variant, color};
+use crate::{ButtonVariant, Role, TypeScale, button, color};
 use gpui::{
-    App, ClickEvent, CursorStyle, Div, SharedString, Stateful, Window, div, prelude::*, px,
+    App, ClickEvent, CursorStyle, Div, ElementId, SharedString, Stateful, Window, div, prelude::*,
+    px,
 };
 
 pub use bd_ui::command::Availability as ActionAvailability;
@@ -14,7 +15,7 @@ pub use bd_ui::command::Availability as ActionAvailability;
 /// synthesis handles Enter/Space on release and accessibility activation.
 /// Host code must still check authorization and current state at execution.
 pub fn action_button(
-    id: &'static str,
+    id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     variant: ButtonVariant,
     availability: ActionAvailability,
@@ -22,7 +23,7 @@ pub fn action_button(
 ) -> Stateful<Div> {
     let label = label.into();
     if availability.can_activate() {
-        button_variant(id, label, variant).on_click(on_activate)
+        button(id, label, variant).on_click(on_activate)
     } else {
         let suffix = match availability {
             ActionAvailability::Disabled => "unavailable",

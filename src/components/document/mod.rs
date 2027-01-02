@@ -27,7 +27,7 @@ pub struct DocumentField {
 }
 impl DocumentField {
     /// Open a bounded text snapshot with a native focus target.
-    pub fn new(
+    pub fn try_new(
         label: impl Into<gpui::SharedString>,
         text: &str,
         limit: usize,

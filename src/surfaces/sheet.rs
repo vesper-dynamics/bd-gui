@@ -11,7 +11,7 @@ use crate::{
     primitives::{
         focus::FocusReturn,
         input::is_escape,
-        layout::{cluster, spacer},
+        layout::{row, spacer},
     },
 };
 use gpui::{
@@ -145,7 +145,8 @@ impl SideSheet {
         let scrim = palette().scrim.opacity(palette().scrim.a * sample.opacity);
         let hairline = border_style(BorderRole::Hairline).color;
 
-        let header = cluster(Space::SM)
+        let header = row()
+            .gap(Space::SM)
             .pb(Space::SM)
             .border_b_1()
             .border_color(hairline)
