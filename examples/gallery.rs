@@ -161,7 +161,7 @@ impl gpui::Render for Gallery {
                         )
                         .child(
                             row()
-                                .child(badge("0.5.0-dev", true))
+                                .child(badge(env!("CARGO_PKG_VERSION"), true))
                                 .child(status_badge("+42", Role::Success))
                                 .child(status_badge("-11", Role::Error))
                                 .child(status_badge("Modified", Role::Changed))
