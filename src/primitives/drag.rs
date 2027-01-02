@@ -1,20 +1,24 @@
 //! Typed local drag-and-drop adapter. Dropping never moves a file or modifies
 //! a collection automatically; the host validates the resulting intent.
-use crate::{Role, color};
+use crate::appearance::{
+    BorderRole, Elevation, Shape, Space, SurfaceRole, apply_elevation, apply_surface, border_style,
+};
 use bd_ui::model::Drag;
 use gpui::{App, Context, Div, SharedString, Stateful, Window, div, prelude::*};
 
 struct Preview(SharedString);
 impl gpui::Render for Preview {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .rounded_md()
-            .px_2()
-            .py_1()
-            .bg(color(Role::Raised))
-            .border_1()
-            .border_color(color(Role::Accent))
-            .child(self.0.clone())
+        apply_elevation(
+            apply_surface(div(), SurfaceRole::Overlay)
+                .rounded(Shape::sm())
+                .px(Space::SM)
+                .py(Space::XS)
+                .border_1()
+                .border_color(border_style(BorderRole::Emphasis).color),
+            Elevation::Floating,
+        )
+        .child(self.0.clone())
     }
 }
 

@@ -7,7 +7,7 @@ use super::{
     shape::{BorderRole, Elevation, apply_elevation, border_style_for},
     theme::{DesktopTheme, active_theme},
 };
-use gpui::{Div, Hsla, Styled};
+use gpui::{Hsla, Styled};
 
 /// Meaningful visual surface tiers across Baby Dragon applications.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,10 +108,10 @@ pub fn surface_tokens(role: SurfaceRole) -> SurfaceTokens {
     surface_tokens_for(active_theme(), role)
 }
 
-/// Apply semantic surface fill, text ink, optional hairline border, and elevation to a `Div`.
-pub fn apply_surface(div: Div, role: SurfaceRole) -> Div {
+/// Apply semantic surface fill, text ink, optional hairline border, and elevation to any [`Styled`] element.
+pub fn apply_surface<E: Styled>(element: E, role: SurfaceRole) -> E {
     let tokens = surface_tokens(role);
-    let mut styled = div.bg(tokens.bg).text_color(tokens.fg);
+    let mut styled = element.bg(tokens.bg).text_color(tokens.fg);
     if let Some(border) = tokens.border {
         styled = styled.border_1().border_color(border);
     }

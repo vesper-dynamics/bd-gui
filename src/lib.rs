@@ -47,8 +47,13 @@ pub use components::{
     select_button, slider, status_badge, tile, tile_title, toggle_row, tool,
 };
 pub use primitives::{
-    ActionAvailability, Choice, Focus, TextBuffer, TextError, Tree, action_button, command,
-    keyboard_group, model, prelude,
+    ActionAvailability, Choice, DRAG_THRESHOLD_PX, DragThreshold, Focus, FocusDirection,
+    FocusReturn, LinearTrack, ScrollAxis, ScrollPosition, SizeClass, TextBuffer, TextError,
+    TrackAxis, Tree, action_button, center, clamp_extent, clamp_scroll_offset, clipped, cluster,
+    command, focus_ring, focusable_region, graphic_image, has_primary_modifier, icon_glyph,
+    is_activate_key, is_escape, keyboard_group, model, paint_rounded_rect, paint_rule, prelude,
+    region, scroll_area, scroll_fraction, scroll_to_y, spacer, split_proportion, stack,
+    tab_direction, wheel_step,
 };
 pub use runtime::{
     AppWindowSpec, Corner, DesktopRole, DesktopSurface, DisplayId, DisplayInfo, Edge, FrameStyle,

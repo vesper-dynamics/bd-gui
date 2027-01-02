@@ -1,7 +1,7 @@
 //! Corner radii, semantic borders, and dark/light-aware elevation depth.
 
 use super::theme::{DesktopTheme, active_theme};
-use gpui::{BoxShadow, Div, Hsla, Pixels, Rgba, Styled, point, px};
+use gpui::{BoxShadow, Hsla, Pixels, Rgba, Styled, point, px};
 
 /// Shared Material-inspired corner radius scale for outer surfaces and controls.
 pub struct Shape;
@@ -206,12 +206,12 @@ pub fn elevation_style(elevation: Elevation) -> ElevationStyle {
     elevation_style_for(active_theme(), elevation)
 }
 
-/// Apply an [`Elevation`] shadow treatment to a `Div`.
-pub fn apply_elevation(div: Div, elevation: Elevation) -> Div {
+/// Apply an [`Elevation`] shadow treatment to any [`Styled`] element.
+pub fn apply_elevation<E: Styled>(element: E, elevation: Elevation) -> E {
     let style = elevation_style(elevation);
     if style.shadows.is_empty() {
-        div
+        element
     } else {
-        div.shadow(style.shadows)
+        element.shadow(style.shadows)
     }
 }
