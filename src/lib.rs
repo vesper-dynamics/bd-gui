@@ -41,10 +41,19 @@ pub use appearance::{
     start_theme_sync, start_theme_sync_with_preview, surface_tokens, text_style, theme_sync_error,
 };
 pub use components::{
-    ButtonVariant, HeaderMenuIntent, Icon, IconAssets, TextField, badge, banner, button,
-    button_variant, card, col, header_menu_region, icon_button, icon_view, kbd, labelled_progress,
-    list_row, note, pill, progress_bar, progress_fraction, row, section_label, segmented_track,
-    select_button, slider, status_badge, tile, tile_title, toggle_row, tool,
+    BarDatum, ButtonVariant, ColorSwatch, HeaderMenuIntent, Icon, IconAssets, PaletteItem,
+    PresentationMode, RulerTick, SortOrder, TabItem, TableColumn, TextField, ThumbnailSlot,
+    TimelineIntent, TimelineMarker, TimelineView, TrackIntent, action_palette, alert_banner, badge,
+    banner, bar_chart, bar_gauge, breadcrumbs, button, button_variant, card, checkbox_row,
+    clamp_page, clamp_range, col, color_picker, confirm_dialog, data_table, format_timecode,
+    grid_view, header_menu_region, icon_button, icon_view, kbd, labelled_progress, level_meter,
+    line_graph, list_row, live_metric_card, normalize_sample, note, numeric_input, pagination,
+    pill, precision_knob, progress_bar, progress_fraction, radial_gauge, radio_option,
+    range_slider, row, ruler_ticks, scrubber, search_bar, section_label, segmented_control,
+    segmented_track, select_button, slider, sparkline, status_badge, status_indicator,
+    step_numeric, step_parameter, switch_control, tab_strip, thumbnail_strip, tile, tile_title,
+    time_ruler, timeline, toggle_row, tool, toolbar, toolbar_divider, tooltip_card, track_header,
+    tree_row, update_closest_handle, waveform_view,
 };
 pub use primitives::{
     ActionAvailability, Choice, DRAG_THRESHOLD_PX, DragThreshold, Focus, FocusDirection,
