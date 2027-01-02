@@ -12,6 +12,7 @@ This is the development API checkpoint for Baby Dragon applications and a future
 | Layout, drawing, input, focus & scroll primitives | `primitives/{ui,layout,drawing,input,focus,scroll,actions,drag}.rs` | Curated GPUI composition surface, overflow-safe `region`/`clipped`/`SizeClass`/`split_proportion`, `paint_rounded_rect`/`paint_rule`/`icon_glyph`, `DragThreshold`/`LinearTrack`/key intent helpers, `FocusReturn`/`focus_ring`/`focusable_region`/`keyboard_group`, `scroll_area`/`ScrollPosition`, and typed local `drag`. |
 | Native single-line field | `primitives/text_model.rs`, `components/text_field/` | Bounded Unicode model, native UTF-16 composition, selection/caret and clipboard; host observes committed values only and explicitly submits or persists. |
 | Shared visuals & surfaces | `components/{controls,icons,tiles}.rs`, `surfaces/{chrome,work_surface,island,overlay,presence}.rs` | Reusable controls, window chrome, continuous work surfaces, contextual islands, overlays and temporary surface lifecycle. |
+| Shared motion & transitions | `motion/{value,composite,chrome}.rs` | Interruptible Hermite `MotionValue`, `MotionKind`/`MotionPolicy` (reduced motion and keyboard-immediate), `FeedbackMotion`, `MotionPoint`/`MotionSize`/`MotionRect`, `SurfaceTransform` (coordinated bounds, opacity, clipping and input gating), `ContextChrome`, and `request_frame_if_moving`. |
 
 ## Test entry points
 

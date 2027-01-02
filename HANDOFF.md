@@ -10,7 +10,7 @@
 - `WorkSurface` animates a leading or trailing contextual region in the same live window while preserving primary work. The surface gallery demonstrates editing, scrolling, and reversible inspector expansion; private graphical smoke checks focus and scroll continuity.
 - `Island` animates compact, expanded and dismissed contextual activity presentations at a centered, leading or trailing edge. Compact controls retain their position; the corners follow the expanding geometry. The island reference retains an editable draft through collapse and dismissal and demonstrates independent work actions beside the anchored presentation.
 - Headers put app actions first and window buttons last; the shared inline menu region swaps context and groups without moving neighbouring controls.
-- `motion` values can be redirected mid-flight and respect reduced motion.
+- `motion` builds on `MotionValue` with `MotionKind`, `MotionPolicy` (reduced motion and keyboard-immediate), `FeedbackMotion`, `MotionPoint`, `MotionSize`, `MotionRect`, `SurfaceTransform` (coordinated geometry, opacity, clipping, and input gating), `ContextChrome`, and `request_frame_if_moving`. `examples/motion_gallery.rs` verifies mid-flight reversal, settle-to-idle, dismiss gating, and immediate policy headless in `./scripts/check`.
 - `presence` opens and closes temporary windows, and turns around halfway. Close them with `presence::dismiss`, never `remove_window`. The shell uses it.
 - DocumentField exposes source viewport position and logical-line scrolling for linked preview.
 - Text supports input methods and accessibility, checked with a real AT-SPI client.
