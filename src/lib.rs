@@ -75,12 +75,13 @@ pub use runtime::{
     toggle_surface, window_display, window_options, window_scale_factor,
 };
 pub use surfaces::{
-    HEADER_HEIGHT, HeaderMenuState, Island, IslandAlignment, IslandAnchor, IslandState,
-    SIDEBAR_RAIL_WIDTH, SurfaceSide, WorkSurface, activity_rail, divider_h, divider_v, drag_spacer,
-    empty_state, header_identity, header_menu_backdrop, header_menu_dropdown,
-    header_menu_group_button, header_menu_left, header_window_buttons, menu_value_row,
-    modal_backdrop, modal_card, pane_header, panel_widths, resize_grips, sidebar_rail, splitter_h,
-    splitter_v, tab_button, titlebar_shell, window_frame,
+    AnchoredPopover, AppHeader, HEADER_HEIGHT, HeaderMenuState, ImmersiveSurface, Island,
+    IslandAlignment, IslandAnchor, IslandState, PopoverAnchor, SIDEBAR_RAIL_WIDTH, SheetEdge,
+    SideSheet, SplitAxis, SplitWorkspace, SurfaceSide, WorkSurface, WorkspaceIntent, activity_rail,
+    control_island, divider_h, divider_v, drag_spacer, empty_state, header_identity,
+    header_menu_backdrop, header_menu_dropdown, header_menu_group_button, header_menu_left,
+    header_window_buttons, menu_value_row, modal_backdrop, modal_card, pane_header, panel_widths,
+    resize_grips, sidebar_rail, splitter_h, splitter_v, tab_button, titlebar_shell, window_frame,
 };
 
 #[cfg(test)]

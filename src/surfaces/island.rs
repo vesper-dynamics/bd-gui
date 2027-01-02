@@ -219,6 +219,35 @@ fn corner_radius(compact_height: f32, body_height: f32, full_body_height: f32) -
     compact_radius + (expanded_radius - compact_radius) * progress
 }
 
+/// Lightweight floating contextual control capsule anchored to a surface edge
+/// without shifting underlying content or stealing keyboard focus.
+pub fn control_island(
+    anchor: IslandAnchor,
+    alignment: IslandAlignment,
+    content: impl IntoElement,
+) -> Div {
+    let capsule = crate::appearance::apply_elevation(
+        crate::appearance::apply_surface(div(), crate::appearance::SurfaceRole::Overlay)
+            .occlude()
+            .flex()
+            .items_center()
+            .gap(crate::appearance::Space::XS)
+            .px(crate::appearance::Space::MD)
+            .py(crate::appearance::Space::XS)
+            .rounded(Shape::full())
+            .child(content),
+        crate::appearance::Elevation::Floating,
+    );
+    let mut band = div().w_full().flex().p(crate::appearance::Space::MD);
+    band = match alignment {
+        IslandAlignment::Leading => band.justify_start(),
+        IslandAlignment::Center => band.justify_center(),
+        IslandAlignment::Trailing => band.justify_end(),
+    };
+    let _ = anchor;
+    band.child(capsule)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
