@@ -5,23 +5,27 @@
 
 use bd_gui::{
     AppWindowSpec, BarDatum, ButtonVariant, ColorSwatch, ControlTone, Icon, PaletteItem,
-    PresentationMode, Role, Shape, SortOrder, Space, SurfaceRole, TabItem, TableColumn, TextField,
-    TextRole, ThumbnailSlot, TimelineIntent, TimelineMarker, TimelineView, TrackIntent,
-    action_palette, alert_banner, apply_surface, apply_text, badge, bar_chart, bar_gauge,
-    breadcrumbs, button_variant, checkbox_row, cluster, color, color_picker, confirm_dialog,
-    data_table, empty_state, grid_view, icon_button,
+    PresentationMode, Role, ScrollBarAxis, ScrollbarState, Shape, SortOrder, Space, SurfaceRole,
+    TabItem, TableColumn, TextField, TextRole, ThumbnailSlot, TimelineIntent, TimelineMarker,
+    TimelineView, TrackIntent, action_palette, alert_banner, apply_surface, apply_text, badge,
+    bar_chart, bar_gauge, breadcrumbs, button_variant, checkbox_row, cluster, color, color_picker,
+    confirm_dialog, data_table, empty_state, icon_button,
     interaction::ModalScope,
     keyboard_group, labelled_progress, level_meter, line_graph, live_metric_card,
     media_controls::{media_island, transport_button},
     numeric_input, pagination, precision_knob,
     prelude::*,
-    radial_gauge, radio_option, range_slider, region,
+    radial_gauge, radio_option, range_slider, region, render_scroll_bar,
     runtime::{RuntimeApp, open_window},
     scrubber, search_bar, segmented_control, select_button, slider, spacer, stack,
-    status_indicator, switch_control, tab_strip, thumbnail_strip, timeline, toggle_row, toolbar,
+    status_indicator, switch_control, tab_strip, thumb_geometry, timeline, toggle_row, toolbar,
     toolbar_divider, tooltip_card, track_header, tree_row,
-    ui::{App, Context, Entity, IntoElement, Render, Window, div, px, rgb},
-    waveform_view,
+    ui::{
+        App, Context, Entity, IntoElement, Modifiers, PlatformInput, Render, ScrollDelta,
+        ScrollEvent, ScrollHandle, TouchPhase, UniformListScrollHandle, Window, div, point, px,
+        rgb,
+    },
+    virtual_data_table, virtual_grid, virtual_thumbnail_strip, waveform_view,
 };
 use std::{cell::Cell, rc::Rc};
 
@@ -86,6 +90,19 @@ struct ComponentsGallery {
     tree_selected: usize,
     table_selected: Option<usize>,
     table_sort: Option<(usize, SortOrder)>,
+    virtual_table_scroll: UniformListScrollHandle,
+    virtual_table_bar: ScrollbarState,
+    virtual_table_selected: Option<usize>,
+    virtual_grid_scroll: UniformListScrollHandle,
+    virtual_grid_bar: ScrollbarState,
+    dual_scroll: ScrollHandle,
+    dual_vbar: ScrollbarState,
+    dual_hbar: ScrollbarState,
+    dense_samples: Vec<Option<f64>>,
+    dense_peaks: Vec<f32>,
+    thumb_slots: Vec<ThumbnailSlot>,
+    thumb_scroll: ScrollHandle,
+    thumb_hbar: ScrollbarState,
     modal: ModalScope,
     confirmed: bool,
     playing: bool,
@@ -104,6 +121,28 @@ impl ComponentsGallery {
             TextField::new("Search", "Filter components…", "", 128, cx).expect("search field")
         });
         cx.observe(&search_field, |_, _, cx| cx.notify()).detach();
+        let dense_samples: Vec<Option<f64>> = (0..50_000)
+            .map(|i| {
+                if (24_000..25_000).contains(&i) {
+                    None
+                } else {
+                    let t = i as f64 * 0.004;
+                    Some((50. + 32. * t.sin() + 12. * (t * 3.7).cos()).clamp(4., 98.))
+                }
+            })
+            .collect();
+        let dense_peaks: Vec<f32> = (0..50_000)
+            .map(|i| {
+                let t = i as f32 * 0.015;
+                (0.18 + 0.72 * (t.sin().abs() * (t * 0.13).cos().abs())).clamp(0.05, 1.)
+            })
+            .collect();
+        let thumb_slots: Vec<ThumbnailSlot> = (0..120)
+            .map(|i| ThumbnailSlot {
+                label: bd_gui::format_timecode((i * 15) as f64).into(),
+                image: None,
+            })
+            .collect();
         Self {
             category: 0,
             mode: PresentationMode::Detailed,
@@ -125,6 +164,19 @@ impl ComponentsGallery {
             tree_selected: 0,
             table_selected: Some(0),
             table_sort: Some((0, SortOrder::Ascending)),
+            virtual_table_scroll: UniformListScrollHandle::new(),
+            virtual_table_bar: ScrollbarState::new(),
+            virtual_table_selected: Some(42),
+            virtual_grid_scroll: UniformListScrollHandle::new(),
+            virtual_grid_bar: ScrollbarState::new(),
+            dual_scroll: ScrollHandle::new(),
+            dual_vbar: ScrollbarState::new(),
+            dual_hbar: ScrollbarState::new(),
+            dense_samples,
+            dense_peaks,
+            thumb_slots,
+            thumb_scroll: ScrollHandle::new(),
+            thumb_hbar: ScrollbarState::new(),
             modal: ModalScope::new(cx),
             confirmed: false,
             playing: false,
@@ -477,16 +529,105 @@ impl ComponentsGallery {
                     cx.notify();
                 }),
             ))
-            .child(grid_view(
-                Space::SM,
-                ["Dragon", "Dark", "Light", "Dawn"].into_iter().map(|name| {
-                    apply_surface(div(), SurfaceRole::Raised)
-                        .w(px(140.))
-                        .p(Space::MD)
-                        .rounded(Shape::md())
-                        .child(apply_text(div(), TextRole::Label).child(name))
-                }),
-            ))
+            .child(
+                div().w_full().h(px(196.)).child(virtual_data_table(
+                    "col-vtable",
+                    cols.to_vec(),
+                    10_000,
+                    |row_idx| {
+                        vec![
+                            format!("Row #{row_idx:05}").into(),
+                            if row_idx % 2 == 0 {
+                                "components".into()
+                            } else {
+                                "surfaces".into()
+                            },
+                            format!("{:.1} ms", (row_idx % 17) as f32 * 0.1 + 0.2).into(),
+                        ]
+                    },
+                    self.virtual_table_selected,
+                    self.table_sort,
+                    self.virtual_table_scroll.clone(),
+                    self.virtual_table_bar.clone(),
+                    bind(cx, |this, col, _, cx| {
+                        let order = match this.table_sort {
+                            Some((c, SortOrder::Ascending)) if c == col => SortOrder::Descending,
+                            _ => SortOrder::Ascending,
+                        };
+                        this.table_sort = Some((col, order));
+                        cx.notify();
+                    }),
+                    bind(cx, |this, row, _, cx| {
+                        this.virtual_table_selected = Some(row);
+                        cx.notify();
+                    }),
+                    cx,
+                )),
+            )
+            .child(
+                div().w_full().h(px(150.)).child(virtual_grid(
+                    "col-vgrid",
+                    240,
+                    4,
+                    Space::SM,
+                    self.virtual_grid_scroll.clone(),
+                    self.virtual_grid_bar.clone(),
+                    |idx, _, _| {
+                        apply_surface(div(), SurfaceRole::Raised)
+                            .h(px(44.))
+                            .p(Space::SM)
+                            .rounded(Shape::md())
+                            .child(apply_text(div(), TextRole::Label).child(format!("Tile #{idx}")))
+                    },
+                    cx,
+                )),
+            )
+            .child(
+                apply_surface(div(), SurfaceRole::Content)
+                    .rounded(Shape::lg())
+                    .w_full()
+                    .h(px(150.))
+                    .flex()
+                    .flex_col()
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h(px(0.))
+                            .w_full()
+                            .flex()
+                            .child(
+                                div()
+                                    .id("dual-scroll-viewport")
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .h_full()
+                                    .overflow_scroll()
+                                    .track_scroll(&self.dual_scroll)
+                                    .child(
+                                        div().w(px(1400.)).h(px(640.)).p(Space::MD).child(
+                                            apply_text(div(), TextRole::Label).child(
+                                                "2D scrollable canvas (1400 × 640) synced with vertical and horizontal scrollbars",
+                                            ),
+                                        ),
+                                    ),
+                            )
+                            .child(render_scroll_bar(
+                                "dual-vbar",
+                                self.dual_scroll.clone(),
+                                ScrollBarAxis::Vertical,
+                                self.dual_vbar.clone(),
+                                cx,
+                            )),
+                    )
+                    .child(render_scroll_bar(
+                        "dual-hbar",
+                        self.dual_scroll.clone(),
+                        ScrollBarAxis::Horizontal,
+                        self.dual_hbar.clone(),
+                        cx,
+                    )),
+            )
     }
 
     fn render_feedback(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -534,18 +675,6 @@ impl ComponentsGallery {
     }
 
     fn render_monitoring(&self) -> impl IntoElement {
-        let cpu = [
-            Some(22.),
-            Some(28.),
-            Some(35.),
-            Some(31.),
-            None,
-            Some(46.),
-            Some(54.),
-            Some(49.),
-            Some(61.),
-            Some(58.),
-        ];
         let trend = [18., 24., 21., 35., 42., 39., 51., 48.];
         let bars = [
             BarDatum {
@@ -595,7 +724,13 @@ impl ComponentsGallery {
                     .p(Space::MD)
                     .rounded(Shape::lg())
                     .child(apply_text(div(), TextRole::Heading).child("Area Graph & Bar Chart"))
-                    .child(line_graph(&cpu, (0., 100.), Role::Accent, true, 96.))
+                    .child(line_graph(
+                        &self.dense_samples,
+                        (0., 100.),
+                        Role::Accent,
+                        true,
+                        96.,
+                    ))
                     .child(bar_gauge("Disk bandwidth", "420 MB/s", 0.42, Role::Success))
                     .child(bar_chart(&bars, 96.))
                     .child(level_meter(Some("Peak".into()), 0.76, Some(0.89), true)),
@@ -619,28 +754,6 @@ impl ComponentsGallery {
                 seconds: 78.,
                 label: "Chorus".into(),
                 role: Role::Success,
-            },
-        ];
-        let peaks = [
-            0.22, 0.48, 0.71, 0.92, 0.64, 0.35, 0.55, 0.84, 0.96, 0.61, 0.42, 0.77, 0.89, 0.51,
-            0.29, 0.63, 0.81, 0.44, 0.33, 0.58, 0.74, 0.46, 0.27, 0.19,
-        ];
-        let thumbs = [
-            ThumbnailSlot {
-                label: "00:00".into(),
-                image: None,
-            },
-            ThumbnailSlot {
-                label: "00:30".into(),
-                image: None,
-            },
-            ThumbnailSlot {
-                label: "01:00".into(),
-                image: None,
-            },
-            ThumbnailSlot {
-                label: "01:30".into(),
-                image: None,
             },
         ];
         apply_surface(stack(Space::MD), SurfaceRole::Content)
@@ -693,7 +806,7 @@ impl ComponentsGallery {
                 }),
             ))
             .child(waveform_view(
-                &peaks,
+                &self.dense_peaks,
                 (self.playhead / 180.) as f32,
                 Some((24. / 180., 78. / 180.)),
                 Role::Accent,
@@ -732,16 +845,28 @@ impl ComponentsGallery {
                         }),
                     )),
             )
-            .child(thumbnail_strip(
-                "media-thumbs",
-                &thumbs,
-                self.active_thumb,
-                48.,
-                bind(cx, |this, idx, _, cx| {
-                    this.active_thumb = Some(idx);
-                    cx.notify();
-                }),
-            ))
+            .child(
+                stack(Space::XXS)
+                    .child(virtual_thumbnail_strip(
+                        "media-vthumbs",
+                        "media-thumb",
+                        &self.thumb_slots,
+                        self.active_thumb,
+                        48.,
+                        self.thumb_scroll.clone(),
+                        bind(cx, |this, idx, _, cx| {
+                            this.active_thumb = Some(idx);
+                            cx.notify();
+                        }),
+                    ))
+                    .child(render_scroll_bar(
+                        "media-thumb-hbar",
+                        self.thumb_scroll.clone(),
+                        ScrollBarAxis::Horizontal,
+                        self.thumb_hbar.clone(),
+                        cx,
+                    )),
+            )
     }
 }
 
@@ -858,6 +983,9 @@ fn main() {
                 cx.update(|cx| cx.activate(true));
                 if headless {
                     cx.update(|app| {
+                        // 1. Paint all 7 families (including 10k virtual table, 240-tile
+                        //    virtual grid, 50k dense graph/waveform, and 120-slot filmstrip)
+                        //    in Detailed and Compact modes.
                         for mode in [PresentationMode::Detailed, PresentationMode::Compact] {
                             for cat in 0..CATEGORIES.len() {
                                 let _ = handle.update(app, |view, _, cx| {
@@ -870,6 +998,113 @@ fn main() {
                                 });
                             }
                         }
+
+                        // 2. Verify real dispatched ScrollWheel event adjusts Slider by default.
+                        let _ = handle.update(app, |view, _, cx| {
+                            view.mode = PresentationMode::Detailed;
+                            view.category = 1; // Inputs
+                            view.slider_val = 50;
+                            cx.notify();
+                        });
+                        let _ = app.update_window(handle.into(), |_, window, app| {
+                            window.draw(app).clear(app);
+                        });
+                        // Probe vertical points across the Inputs card to hit the slider track
+                        // and confirm wheel adjustment updates `slider_val`.
+                        let mut slider_moved = false;
+                        for y in (120..520).step_by(20) {
+                            let _ = app.update_window(handle.into(), |_, window, app| {
+                                window.dispatch_event(
+                                    PlatformInput::Scroll(ScrollEvent {
+                                        position: point(px(260.), px(y as f32)),
+                                        delta: ScrollDelta::Lines(point(0., 3.)),
+                                        modifiers: Modifiers::none(),
+                                        touch_phase: TouchPhase::Moved,
+                                        ..Default::default()
+                                    }),
+                                    app,
+                                );
+                            });
+                            let current = handle.read_with(app, |view, _| view.slider_val).unwrap();
+                            if current > 50 {
+                                slider_moved = true;
+                                break;
+                            }
+                        }
+                        assert!(
+                            slider_moved,
+                            "Mouse wheel must adjust Slider value by default"
+                        );
+
+                        // 3. Verify bidirectional dual-axis scrollbar tracking & retained state
+                        //    on Collections (10k virtual table + 2D ScrollHandle canvas).
+                        let _ = handle.update(app, |view, _, cx| {
+                            view.category = 3; // Collections
+                            view.virtual_table_selected = Some(5_000);
+                            view.virtual_table_scroll
+                                .scroll_to_item(5_000, bd_gui::ui::ScrollStrategy::Center);
+                            cx.notify();
+                        });
+                        let _ = app.update_window(handle.into(), |_, window, app| {
+                            window.draw(app).clear(app);
+                        });
+                        let (max_x, max_y, vp_w, vp_h) = handle
+                            .read_with(app, |view, _| {
+                                let max = view.dual_scroll.max_offset();
+                                let b = view.dual_scroll.bounds();
+                                (
+                                    f32::from(max.x),
+                                    f32::from(max.y),
+                                    f32::from(b.size.width),
+                                    f32::from(b.size.height),
+                                )
+                            })
+                            .unwrap();
+                        assert!(
+                            max_x > 100. && max_y > 100.,
+                            "2D ScrollHandle must expose non-zero horizontal ({max_x}) and vertical ({max_y}) extents"
+                        );
+                        let _ = handle.update(app, |view, _, cx| {
+                            view.dual_scroll.set_offset(point(px(-180.), px(-220.)));
+                            cx.notify();
+                        });
+                        let _ = app.update_window(handle.into(), |_, window, app| {
+                            window.draw(app).clear(app);
+                        });
+                        let (off_x, off_y) = handle
+                            .read_with(app, |view, _| {
+                                let o = view.dual_scroll.offset();
+                                (-f32::from(o.x), -f32::from(o.y))
+                            })
+                            .unwrap();
+                        let (tx, _) = thumb_geometry(vp_w, max_x, off_x, vp_w).unwrap();
+                        let (ty, _) = thumb_geometry(vp_h, max_y, off_y, vp_h).unwrap();
+                        assert!(tx > 0. && ty > 0., "Thumbs must advance on both axes");
+                        assert_eq!(thumb_geometry(vp_w, 0., off_x, vp_w), None);
+
+                        // Switch category and return: retained selection & scroll stay intact.
+                        let _ = handle.update(app, |view, _, cx| {
+                            view.category = 5; // Monitoring (50k samples)
+                            cx.notify();
+                        });
+                        let _ = app.update_window(handle.into(), |_, window, app| {
+                            window.draw(app).clear(app);
+                        });
+                        let _ = handle.update(app, |view, _, cx| {
+                            view.category = 3; // Back to Collections
+                            cx.notify();
+                        });
+                        let _ = app.update_window(handle.into(), |_, window, app| {
+                            window.draw(app).clear(app);
+                        });
+                        let (retained_sel, retained_off) = handle
+                            .read_with(app, |view, _| {
+                                (view.virtual_table_selected, view.dual_scroll.offset())
+                            })
+                            .unwrap();
+                        assert_eq!(retained_sel, Some(5_000));
+                        assert!((f32::from(retained_off.x) + 180.).abs() < 1.0);
+                        assert!((f32::from(retained_off.y) + 220.).abs() < 1.0);
                     });
                     done.set(true);
                     cx.update(|cx| cx.quit());

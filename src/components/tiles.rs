@@ -64,7 +64,7 @@ pub fn slider(
         range,
         step: 1,
         ink: Role::Accent,
-        wheel: false,
+        wheel: true,
         change: None,
     }
 }
@@ -80,9 +80,15 @@ impl Slider {
         self.ink = ink;
         self
     }
-    /// Let the wheel adjust the value. Leave off inside scrolling pages.
+    /// Enable mouse-wheel adjustment (enabled by default).
     pub fn wheel(mut self) -> Self {
         self.wheel = true;
+        self
+    }
+    /// Explicitly enable or disable mouse-wheel adjustment (for example,
+    /// `false` inside densely scrolling pages where wheel should scroll the page).
+    pub fn wheel_enabled(mut self, enabled: bool) -> Self {
+        self.wheel = enabled;
         self
     }
     /// Receive new values from pointer, keyboard and wheel.

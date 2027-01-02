@@ -21,10 +21,10 @@ pub use gpui::{
     PlatformInput, Point, PromptLevel, QuitMode, Render, RenderImage, ResizeEdge, Result, Rgba,
     ScrollDelta, ScrollEvent, ScrollHandle, ScrollStrategy, ShapedLine, SharedString, Size,
     Stateful, StrikethroughStyle, Styled, StyledText, Subscription, Task, TextAlign, TextRun,
-    UnderlineStyle, UniformListScrollHandle, WeakEntity, Window, WindowBackgroundAppearance,
-    WindowBounds, WindowControls, WindowHandle, WindowId, WindowKind, WindowOptions, canvas,
-    deferred, div, ease_out_quint, fill, img, outline, point, px, relative, rgb, rgba, size, svg,
-    transparent_black, uniform_list,
+    TouchPhase, UnderlineStyle, UniformListScrollHandle, WeakEntity, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowControls, WindowHandle, WindowId, WindowKind,
+    WindowOptions, canvas, deferred, div, ease_out_quint, fill, img, outline, point, px, relative,
+    rgb, rgba, size, svg, transparent_black, uniform_list,
 };
 
 /// Accessibility role identifiers for custom interactive elements.

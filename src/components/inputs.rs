@@ -102,12 +102,14 @@ pub fn numeric_input(
             .on_key_down(
                 move |event: &KeyDownEvent, w, cx| match event.keystroke.key.as_str() {
                     "up" | "right" => {
+                        cx.stop_propagation();
                         let next = step_numeric(value, step, min, max);
                         if (next - value).abs() > f64::EPSILON {
                             cb_key(next, w, cx);
                         }
                     }
                     "down" | "left" => {
+                        cx.stop_propagation();
                         let next = step_numeric(value, -step, min, max);
                         if (next - value).abs() > f64::EPSILON {
                             cb_key(next, w, cx);
@@ -119,6 +121,7 @@ pub fn numeric_input(
             .on_scroll(move |event: &ScrollEvent, w, cx| {
                 let s = wheel_step(event.delta, px(20.));
                 if s != 0. {
+                    cx.stop_propagation();
                     let dir = if s > 0. { step } else { -step };
                     let next = step_numeric(value, dir, min, max);
                     if (next - value).abs() > f64::EPSILON {
@@ -285,7 +288,18 @@ pub fn update_closest_handle(start: f32, end: f32, fraction: f32) -> (f32, f32) 
     }
 }
 
-/// Dual-handle normalized range slider (`0.0..=1.0`) supporting click and pointer drag.
+/// Shift a normalized range `(start, end)` by `delta` while preserving its span.
+pub fn shift_range(start: f32, end: f32, delta: f32) -> (f32, f32) {
+    let (s, e) = clamp_range(start, end);
+    if !delta.is_finite() || delta == 0. {
+        return (s, e);
+    }
+    let span = (e - s).clamp(0., 1.);
+    let ns = (s + delta).clamp(0., (1. - span).max(0.));
+    (ns, (ns + span).min(1.))
+}
+
+/// Dual-handle normalized range slider (`0.0..=1.0`) supporting click, drag, mouse wheel, and keyboard arrows.
 pub fn range_slider(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -300,6 +314,8 @@ pub fn range_slider(
     let bounds_move = bounds_cell;
     let cb = Rc::new(on_change);
     let cb_move = cb.clone();
+    let cb_wheel = cb.clone();
+    let cb_key = cb.clone();
     let p = palette();
 
     focus_ring(
@@ -329,6 +345,37 @@ pub fn range_slider(
                     };
                     let (ns, ne) = update_closest_handle(s, e, track.fraction_at(ev.position));
                     cb_move(ns, ne, w, cx);
+                }
+            })
+            .on_scroll(move |ev: &ScrollEvent, w, cx| {
+                let step = wheel_step(ev.delta, px(24.));
+                if step != 0. {
+                    cx.stop_propagation();
+                    let delta = step.signum() * 0.04;
+                    let (ns, ne) = if ev.modifiers.shift {
+                        clamp_range(s, (e + delta).clamp(0., 1.))
+                    } else {
+                        shift_range(s, e, delta)
+                    };
+                    if (ns - s).abs() > f32::EPSILON || (ne - e).abs() > f32::EPSILON {
+                        cb_wheel(ns, ne, w, cx);
+                    }
+                }
+            })
+            .on_key_down(move |ev: &KeyDownEvent, w, cx| {
+                let delta = match ev.keystroke.key.as_str() {
+                    "left" | "down" => -0.04,
+                    "right" | "up" => 0.04,
+                    _ => return,
+                };
+                cx.stop_propagation();
+                let (ns, ne) = if ev.keystroke.modifiers.shift {
+                    clamp_range(s, (e + delta).clamp(0., 1.))
+                } else {
+                    shift_range(s, e, delta)
+                };
+                if (ns - s).abs() > f32::EPSILON || (ne - e).abs() > f32::EPSILON {
+                    cb_key(ns, ne, w, cx);
                 }
             })
             .child(
@@ -446,5 +493,9 @@ mod tests {
         assert_eq!(clamp_range(-0.5, 1.5), (0.0, 1.0));
         assert_eq!(update_closest_handle(0.2, 0.8, 0.3), (0.3, 0.8));
         assert_eq!(update_closest_handle(0.2, 0.8, 0.7), (0.2, 0.7));
+        let (s, e) = shift_range(0.2, 0.5, 0.1);
+        assert!((s - 0.3).abs() < 1e-5 && (e - 0.6).abs() < 1e-5);
+        assert_eq!(shift_range(0.8, 1.0, 0.2), (0.8, 1.0));
+        assert_eq!(shift_range(0.0, 0.3, -0.2), (0.0, 0.3));
     }
 }

@@ -11,7 +11,7 @@ This is the development API checkpoint for Baby Dragon applications and a future
 | Parent-relative popup | `runtime/surface/popup.rs` | Native positioning and explicit input grab; open from triggering pointer-down for a menu grab. Handle native failure or render an in-window fallback. |
 | Layout, drawing, input, focus & scroll primitives | `primitives/{ui,layout,drawing,input,focus,scroll,actions,drag}.rs` | Curated GPUI composition surface, overflow-safe `region`/`clipped`/`SizeClass`/`split_proportion`, `paint_rounded_rect`/`paint_rule`/`icon_glyph`, `DragThreshold`/`LinearTrack`/key intent helpers, `FocusReturn`/`focus_ring`/`focusable_region`/`keyboard_group`, `scroll_area`/`ScrollPosition`, and typed local `drag`. |
 | Native single-line field | `primitives/text_model.rs`, `components/text_field/` | Bounded Unicode model, native UTF-16 composition, selection/caret and clipboard; host observes committed values only and explicitly submits or persists. |
-| Component families | `components/{actions_ui,controls,icons,inputs,navigation,collections,feedback,monitoring,media,media_controls,tiles,header_menu,scrollbar,interaction,text_field,document}` | Data-in, intent-out reusable controls across actions, inputs, navigation, collections, feedback, monitoring (`line_graph`, `sparkline`, gauges, `bar_chart`, `level_meter`), and production/media (`scrubber`, `timeline`, `time_ruler`, `track_header`, `waveform_view`, `thumbnail_strip`, `precision_knob`), adaptable to `PresentationMode::{Compact, Detailed}`. |
+| Component families | `components/{actions_ui,controls,icons,inputs,navigation,collections,feedback,monitoring,media/*,media_controls,tiles,header_menu,scrollbar,interaction,text_field,document}` | Data-in, intent-out reusable controls across actions, inputs (natural wheel, click, drag, and keyboard adjustment), navigation, collections (`VIRTUALIZE_THRESHOLD`, `virtual_data_table`, `virtual_tree`, `virtual_grid`), dual-axis bidirectional `scrollbar` (`render_scrollbar`, `render_scroll_bar`), feedback, resolution-aware monitoring (`line_graph`, `sparkline`, `downsample_series`, gauges, `bar_chart`, `level_meter`), and production/media (`scrubber`, `timeline`, `time_ruler`, `track_header`, `waveform_view`, `downsample_peaks`, `thumbnail_strip`, `virtual_thumbnail_strip`, `precision_knob`), adaptable to `PresentationMode::{Compact, Detailed}`. |
 | Surfaces | `surfaces/{header,chrome,work_surface,workspace,island,sheet,overlay,immersive,presence}.rs` | `AppHeader`, window chrome, continuous `WorkSurface` and dual-region `SplitWorkspace`, `Island` and `control_island`, `AnchoredPopover`, `SideSheet`, `ImmersiveSurface`, overlays and temporary surface lifecycle. |
 | Shared motion & transitions | `motion/{value,composite,chrome}.rs` | Interruptible Hermite `MotionValue`, `MotionKind`/`MotionPolicy` (reduced motion and keyboard-immediate), `FeedbackMotion`, `MotionPoint`/`MotionSize`/`MotionRect`, `SurfaceTransform` (coordinated bounds, opacity, clipping and input gating), `ContextChrome`, and `request_frame_if_moving`. |
 
@@ -42,11 +42,19 @@ transactions with conflict detection.
 `interaction::ModalScope` removes the background from the input tree and restores
 focus on deliberate close; use the modal branch instead of stacking it over
 interactive background controls. `interaction::virtual_list` renders only the
-visible range, with `selectable_row` for keyboard and accessibility cues. Shared
-`scrollbar` geometry clamps even on short tracks. The native gallery's Interaction
-page exercises a million virtual rows, a tree, typed commands and a settings
-draft. The private `interaction_check` tests actual modal keyboard routing,
-activation, cancellation and focus restoration.
+visible range, with `selectable_row` for keyboard and accessibility cues. Large
+tables, trees, grids, and horizontal thumbnail strips share this viewport-windowed
+pattern (`virtual_data_table`, `virtual_tree`, `virtual_grid`,
+`virtual_thumbnail_strip`), while small collections (`<= VIRTUALIZE_THRESHOLD`)
+render directly. Shared `scrollbar` supports both `UniformListScrollHandle` and
+dual-axis `ScrollHandle` (`render_scrollbar`, `render_scroll_bar`) with click,
+drag, and wheel synchronization and bounded geometry on short tracks. Dense
+`line_graph`, `sparkline`, and `waveform_view` displays downsample to rendered
+pixel resolution (`downsample_series`, `downsample_peaks`) while preserving
+peaks, troughs, and `None` gaps. The native gallery's Interaction page exercises
+a million virtual rows, a tree, typed commands and a settings draft. The private
+`interaction_check` tests actual modal keyboard routing, activation, cancellation
+and focus restoration.
 
 The optional `document` feature provides `document::DocumentField`, a bounded
 native multiline view over `bd_editor::document::session::Session`. Committed

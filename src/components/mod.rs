@@ -21,7 +21,10 @@ pub mod tiles;
 pub use actions_ui::{
     PresentationMode, segmented_control, switch_control, toolbar, toolbar_divider,
 };
-pub use collections::{SortOrder, TableColumn, data_table, grid_view, tree_row};
+pub use collections::{
+    SortOrder, TableColumn, VIRTUALIZE_THRESHOLD, data_table, grid_row_count, grid_view,
+    should_virtualize, tree_row, virtual_data_table, virtual_grid, virtual_tree,
+};
 pub use controls::{
     ButtonVariant, badge, banner, button, button_variant, card, col, kbd, labelled_progress,
     list_row, pill, progress_bar, progress_fraction, row, section_label, segmented_track,
@@ -32,19 +35,24 @@ pub use header_menu::{HeaderMenuIntent, header_menu_region};
 pub use icons::{Icon, IconAssets, icon_button, icon_view};
 pub use inputs::{
     ColorSwatch, checkbox_row, clamp_range, color_picker, numeric_input, radio_option,
-    range_slider, search_bar, step_numeric, update_closest_handle,
+    range_slider, search_bar, shift_range, step_numeric, update_closest_handle,
 };
 pub use media::{
     RulerTick, ThumbnailSlot, TimelineIntent, TimelineMarker, TimelineView, TrackIntent,
-    format_timecode, precision_knob, ruler_ticks, scrubber, step_parameter, thumbnail_strip,
-    time_ruler, timeline, track_header, waveform_view,
+    downsample_peaks, format_timecode, precision_knob, ruler_ticks, scrubber, step_parameter,
+    thumbnail_strip, time_ruler, timeline, track_header, virtual_thumbnail_strip,
+    visible_thumbnail_range, waveform_view,
 };
 pub use monitoring::{
-    BarDatum, bar_chart, bar_gauge, level_meter, line_graph, live_metric_card, normalize_sample,
-    radial_gauge, sparkline,
+    BarDatum, bar_chart, bar_gauge, downsample_series, level_meter, line_graph, live_metric_card,
+    normalize_sample, radial_gauge, sparkline,
 };
 pub use navigation::{
     PaletteItem, TabItem, action_palette, breadcrumbs, clamp_page, pagination, tab_strip,
+};
+pub use scrollbar::{
+    ScrollBarAxis, ScrollbarState, render_scroll_bar, render_scrollbar, thumb_geometry,
+    wheel_scroll_delta,
 };
 pub use text_field::TextField;
 pub use tiles::{note, slider, tile, tile_title};

@@ -23,7 +23,50 @@ pub fn normalize_sample(value: f64, min: f64, max: f64) -> f32 {
     ((value - min) / (max - min)).clamp(0., 1.) as f32
 }
 
+/// Downsample a normalized time series to at most `max_points` using min/max
+/// bucket envelopes so peaks, troughs, and `None` gaps survive at any width.
+pub fn downsample_series(samples: &[Option<f32>], max_points: usize) -> Vec<Option<f32>> {
+    if samples.len() <= max_points || max_points < 2 {
+        return samples.to_vec();
+    }
+    let buckets = (max_points / 2).max(1);
+    let len = samples.len();
+    let mut out = Vec::with_capacity(buckets * 2);
+    for b in 0..buckets {
+        let start = (b * len) / buckets;
+        let end = (((b + 1) * len) / buckets).max(start + 1).min(len);
+        let mut min_entry: Option<(usize, f32)> = None;
+        let mut max_entry: Option<(usize, f32)> = None;
+        for (offset, item) in samples[start..end].iter().enumerate() {
+            if let Some(v) = *item {
+                if min_entry.is_none_or(|(_, m)| v < m) {
+                    min_entry = Some((offset, v));
+                }
+                if max_entry.is_none_or(|(_, m)| v > m) {
+                    max_entry = Some((offset, v));
+                }
+            }
+        }
+        match (min_entry, max_entry) {
+            (None, _) | (_, None) => out.push(None),
+            (Some((mi, mv)), Some((xi, xv))) => {
+                if mi == xi {
+                    out.push(Some(mv));
+                } else if mi < xi {
+                    out.push(Some(mv));
+                    out.push(Some(xv));
+                } else {
+                    out.push(Some(xv));
+                    out.push(Some(mv));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Time-series line or filled area graph supporting `None` gaps and subtle grid rules.
+/// Automatically downsamples dense inputs to match rendered pixel width.
 pub fn line_graph(
     samples: &[Option<f64>],
     range: (f64, f64),
@@ -31,10 +74,11 @@ pub fn line_graph(
     filled_area: bool,
     height: f32,
 ) -> Div {
-    let pts: Vec<Option<f32>> = samples
+    let raw_pts: Vec<Option<f32>> = samples
         .iter()
         .map(|s| s.map(|v| normalize_sample(v, range.0, range.1)))
         .collect();
+    let pre_capped = downsample_series(&raw_pts, 2048);
     let stroke_color = color(role);
     let fill_color = stroke_color.opacity(0.18);
     let grid_color = border_style(BorderRole::Hairline).color;
@@ -58,6 +102,9 @@ pub fn line_graph(
                         grid_color,
                     );
                 }
+                let max_pts =
+                    ((f32::from(bounds.size.width) * 1.5).round() as usize).clamp(32, 1024);
+                let pts = downsample_series(&pre_capped, max_pts);
                 let count = pts.len();
                 if count < 2 {
                     return;
@@ -113,6 +160,7 @@ pub fn line_graph(
 }
 
 /// Compact inline sparkline for cards, tables, and headers.
+/// Automatically downsamples dense inputs to match rendered pixel width.
 pub fn sparkline(samples: &[f64], role: Role, width: f32, height: f32) -> Div {
     let min = samples
         .iter()
@@ -129,9 +177,14 @@ pub fn sparkline(samples: &[f64], role: Role, width: f32, height: f32) -> Div {
     } else {
         (0., 1.)
     };
-    let pts: Vec<f32> = samples
+    let raw_pts: Vec<Option<f32>> = samples
         .iter()
-        .map(|&v| normalize_sample(v, span.0, span.1))
+        .map(|&v| Some(normalize_sample(v, span.0, span.1)))
+        .collect();
+    let max_pts = ((width.max(24.) * 1.5).round() as usize).clamp(16, 256);
+    let pts: Vec<f32> = downsample_series(&raw_pts, max_pts)
+        .into_iter()
+        .flatten()
         .collect();
     let ink = color(role);
 
@@ -482,5 +535,20 @@ mod tests {
         assert_eq!(normalize_sample(-10., 0., 100.), 0.0);
         assert_eq!(normalize_sample(f64::NAN, 0., 100.), 0.0);
         assert_eq!(normalize_sample(50., 100., 100.), 0.0);
+    }
+
+    #[test]
+    fn downsample_series_preserves_peaks_troughs_and_gaps() {
+        let mut dense: Vec<Option<f32>> = (0..50_000).map(|_| Some(0.5)).collect();
+        dense[10_000] = Some(0.99);
+        dense[20_000] = Some(0.01);
+        for slot in dense.iter_mut().take(31_000).skip(30_000) {
+            *slot = None;
+        }
+        let reduced = downsample_series(&dense, 400);
+        assert!(reduced.len() <= 400);
+        assert!(reduced.contains(&Some(0.99)));
+        assert!(reduced.contains(&Some(0.01)));
+        assert!(reduced.iter().any(Option::is_none));
     }
 }

@@ -1,10 +1,9 @@
 //! Modal dialog backdrop and framed overlay cards.
-use crate::{
-    controls::card,
-    theme::{TypeScale, color},
+use crate::appearance::{
+    BorderRole, Elevation, Shape, Space, SurfaceRole, TextRole, apply_elevation, apply_surface,
+    apply_text, border_style, palette,
 };
-use bd_theme::Role;
-use gpui::{Div, SharedString, div, prelude::*, px, rgba};
+use gpui::{Div, SharedString, div, prelude::*, px};
 
 /// Full-window translucent scrim that occludes underlying pointer events.
 /// This is presentation, not a modal keyboard/focus barrier. The host must
@@ -14,30 +13,34 @@ pub fn modal_backdrop() -> Div {
         .absolute()
         .inset_0()
         .occlude()
-        .bg(rgba(0x0b090ecc))
+        .bg(palette().scrim)
         .flex()
         .items_center()
         .justify_center()
-        .p_6()
+        .p(Space::XL)
 }
 
 /// Framed modal dialog surface with title header and bounded width.
 pub fn modal_card(title: impl Into<SharedString>, max_width_px: f32) -> Div {
-    card()
-        .w_full()
-        .max_w(px(max_width_px))
-        .shadow_lg()
-        .p_5()
-        .flex()
-        .flex_col()
-        .gap_4()
-        .child(
+    apply_elevation(
+        apply_surface(div(), SurfaceRole::Overlay)
+            .rounded(Shape::lg())
+            .w_full()
+            .max_w(px(max_width_px))
+            .p(Space::LG)
+            .flex()
+            .flex_col()
+            .gap(Space::MD),
+        Elevation::Overlay,
+    )
+    .child(
+        apply_text(
             div()
-                .pb_2()
+                .pb(Space::SM)
                 .border_b_1()
-                .border_color(color(Role::Border))
-                .text_size(TypeScale::md())
-                .text_color(color(Role::Body))
-                .child(title.into()),
+                .border_color(border_style(BorderRole::Hairline).color),
+            TextRole::Title,
         )
+        .child(title.into()),
+    )
 }
