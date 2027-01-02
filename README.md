@@ -2,17 +2,17 @@
 
 <img align="right" src="assets/repo-mark.svg" alt="bd-gui repository mark: layered graphical windows and pointer" width="96" height="96">
 
-A native desktop component library for Baby Dragon: GPUI controls, icons, layouts, overlays, text entry, accessibility and live shared themes.
+The native graphical interface framework: application runtime, primitives, components, surfaces, motion and inherited appearance.
 
 [Build & run](#build--verify) · [Checks](scripts/check) · [Development checkpoint](HANDOFF.md) · [Baby Dragon](https://github.com/vesper-dynamics/baby-dragon)
 
 **Status:** `0.6.0` · Active development · Linux (Wayland & X11) · `#![forbid(unsafe_code)]` · `#![deny(missing_docs)]`
 
-![Actual bd-gui native Interaction gallery showing settings draft, tree, drag-and-drop sample and a million-row virtual table](assets/screenshots/main.png)
+![Actual bd-gui surfaces showcase with synthetic telemetry charts, a service table and an inspector](assets/screenshots/main.png)
 
-*Actual native gallery, Vesper theme, showing the typed action registry, synthetic tree and virtualized one-million-row table. No host files are read by the demo.*
+*Actual surfaces showcase in Dragon, showing shared telemetry widgets, resizable regions and the unified header. The metrics are synthetic.*
 
-[Buttons, badges, forms and controls](assets/screenshots/controls.png) · [Gallery source](examples/gallery.rs) · [Terminal reference gallery](https://github.com/vesper-dynamics/bd-showcase)
+[Inputs and controls](assets/screenshots/controls.png) · [Surfaces showcase](examples/surfaces_showcase.rs) · [Component catalogue](examples/components_gallery.rs) · [Terminal reference gallery](https://github.com/vesper-dynamics/bd-showcase)
 
 ## Quick try
 
